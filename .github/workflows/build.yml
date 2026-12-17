@@ -57,22 +57,29 @@ jobs:
           path: toolchain/clang
           key: clang-r416183b-android12-release-v1
 
-      - name: 拉取 AOSP clang 工具链
+      - name: 准备工具链
         run: |
           set -e
-          CLANG_BIN="toolchain/clang/clang-r416183b/bin"
-          if [ ! -x "$CLANG_BIN/clang" ]; then
-            mkdir -p toolchain/clang && cd toolchain/clang
-            git init -q .
-            git remote add origin https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86
-            git config core.sparseCheckout true
-            echo "clang-r416183b/*" > .git/info/sparse-checkout
-            git fetch -q --depth 1 origin android12-release
-            git checkout -q FETCH_HEAD
-            cd ../..
+          if [ "$TARGET" = "xaga" ]; then
+            # 7.x 要求 clang >= 17；Ubuntu 24.04 自带 clang-18，比拉 2 GB AOSP prebuilt 快得多
+            sudo apt-get install -y -qq clang-18 lld-18 llvm-18
+            echo "CLANG_BIN=/usr/lib/llvm-18/bin" >> "$GITHUB_ENV"
+            /usr/lib/llvm-18/bin/clang --version | head -1
+          else
+            CLANG_BIN="toolchain/clang/clang-r416183b/bin"
+            if [ ! -x "$CLANG_BIN/clang" ]; then
+              mkdir -p toolchain/clang && cd toolchain/clang
+              git init -q .
+              git remote add origin https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86
+              git config core.sparseCheckout true
+              echo "clang-r416183b/*" > .git/info/sparse-checkout
+              git fetch -q --depth 1 origin android12-release
+              git checkout -q FETCH_HEAD
+              cd ../..
+            fi
+            "$CLANG_BIN/clang" --version | head -2
+            echo "CLANG_BIN=$PWD/$CLANG_BIN" >> "$GITHUB_ENV"
           fi
-          "$CLANG_BIN/clang" --version | head -2
-          echo "CLANG_BIN=$PWD/$CLANG_BIN" >> "$GITHUB_ENV"
 
       - name: 获取内核源码
         env:
