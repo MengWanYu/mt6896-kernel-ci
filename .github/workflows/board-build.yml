@@ -54,7 +54,7 @@ jobs:
           set -e
           SRC=xaga/arch/arm64/boot/dts/vendor/mediatek
           aarch64-linux-gnu-gcc -E -P -x assembler-with-cpp \
-            -I xaga/include -I "$SRC" -I xaga/arch/arm64/boot/dts \
+            -I xaga/include -I xaga/arch/arm64/boot/dts/vendor -I "$SRC" -I xaga/arch/arm64/boot/dts \
             -undef -D__DTS__ "$SRC/z8-board.dts" -o /tmp/z8-board.dts.pre
           echo "预处理后行数: $(wc -l < /tmp/z8-board.dts.pre)"
           dtc -I dts -O dtb -o z8-board.dtb /tmp/z8-board.dts.pre 2>&1 | tail -20 || true
