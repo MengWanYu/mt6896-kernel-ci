@@ -17,15 +17,14 @@ on:
   push:
     branches: [main]
     paths:
-      - ".github/workflows/**"
       - "scripts/**"
 
 permissions:
   contents: read
 
 concurrency:
-  group: build-${{ github.ref }}
-  cancel-in-progress: true
+  group: build-${{ github.ref }}-${{ inputs.target || 'ack' }}-${{ inputs.ref || '245' }}
+  cancel-in-progress: false
 
 env:
   TARGET: ${{ inputs.target || 'ack' }}
