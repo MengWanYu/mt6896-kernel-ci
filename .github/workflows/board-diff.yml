@@ -1,0 +1,49 @@
+name: board-diff
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "tools/board_diff.py"
+      - ".github/workflows/board-diff.yml"
+      - "dts/**"
+
+permissions:
+  contents: read
+
+jobs:
+  diff:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 稀疏取 xaga 板级 DTS
+        run: |
+          set -e
+          git clone -q --filter=blob:none --no-checkout --depth 1 \
+            -b android18-7.3 \
+            https://github.com/xaga-android18-7-3-devs/android_kernel_xiaomi_mt6895-android18-7.3 \
+            xaga
+          cd xaga
+          git sparse-checkout init --cone
+          git sparse-checkout set arch/arm64/boot/dts/vendor
+          git checkout -q
+          cd ..
+          echo "板级 DTS 文件数: $(find xaga/arch/arm64/boot/dts/vendor -name '*.dts*' | wc -l)"
+          ls xaga/arch/arm64/boot/dts/vendor/mediatek/ | head -20
+
+      - name: 节点级对比
+        run: |
+          set -e
+          python3 tools/board_diff.py dts/z8/z8-overlay.dts \
+            xaga/arch/arm64/boot/dts/vendor board-diff.md
+          head -40 board-diff.md
+
+      - name: 上传
+        uses: actions/upload-artifact@v4
+        with:
+          name: board-diff
+          path: board-diff.md
+          retention-days: 30
