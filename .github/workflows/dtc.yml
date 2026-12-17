@@ -43,10 +43,23 @@ jobs:
             dtc -I dtb -O dts "$f" 2>/dev/null | head -5 || echo "反编译失败"
           done
 
+      - name: 用 mkdtimg 打包成可刷的 dtbo.img
+        run: |
+          set -e
+          git clone -q --depth 1 https://github.com/aosp-mirror/platform_system_libufdt libufdt
+          MK=$(find libufdt -name 'mkdtimg.py' | head -1)
+          echo "mkdtimg: $MK"
+          python3 "$MK" create out/z8-dtbo.img --page_size=4096 out/z8-overlay.dtb
+          ls -l out/z8-dtbo.img
+          echo "=== 结构检查 ==="
+          python3 "$MK" info out/z8-dtbo.img || true
+
       - name: 上传
         uses: actions/upload-artifact@v4
         with:
           name: z8-dtb
-          path: out/*.dtb
+          path: |
+            out/*.dtb
+            out/z8-dtbo.img
           if-no-files-found: warn
           retention-days: 30
