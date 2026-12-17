@@ -81,3 +81,16 @@ vivo,lra_scenes_aw8697                     vivo,touch-panel-module
 ## 下一步
 
 把 37 个 compatible 逐个拿到 Linux 7.3 主线源码里 grep，确认上游是否有现成驱动——这是 gap-analysis 的输入。
+
+## 附录：板级文件在 xaga 树里的编译验证
+
+流水线 `.github/workflows/board-build.yml`（run `50176625903`，success）：
+
+1. 稀疏克隆 xaga 树的 `arch/arm64/boot/dts/vendor` 与 `include`
+2. 以 `xaga.dts` 为骨架，替换 `model`/`compatible` 为 Z8（`PD2314`）生成 `z8-board.dts`
+3. 用 `aarch64-linux-gnu-gcc -E` 预处理（2,611 行）+ `dtc` 编译
+
+结果：**`z8-board.dtb` 65,967 字节，编译通过**（只有 `avoid_unnecessary_addr_size` 一类告警）。
+
+意义：Z8 的板级文件能够直接挂在 xaga 的 MT6895 平台 DTS 上编译——证明「平台层照搬 + 板级改写」这条路在
+构建层面是通的，不需要重写整个 DTS 体系。
