@@ -1,0 +1,491 @@
+# vendor_dlkm modules: 490
+lib/modules/5.10-gki/adsp-v2.ko                                   30696  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/ak7314.ko                                    22144  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/ak7375c.ko                                   18608  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/ak7377a.ko                                   19792  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/ak7377d.ko                                   20352  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/apu_top.ko                                  462728  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/apusys.ko                                  2627040  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/arm_dsu_pmu.ko                               35688  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/asix.ko                                     111200  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/atf_logger.ko                                52880  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/audio_ipi.ko                                183240  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/aw36515fcr.ko                                43560  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/ax88179_178a.ko                              72208  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/backlight_cooling.ko                         15312  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/bbklog_enable.ko                             26464  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/board_temp.ko                                20896  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/bt_drv_6895.ko                              575320  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/btif_drv.ko                                 314400  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/bu64253gwz.ko                                19872  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/c2k_usb.ko                                   96432  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/c2k_usb_f_via_atc.ko                         11000  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/c2k_usb_f_via_ets.ko                         11000  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/c2k_usb_f_via_gps.ko                         11000  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/c2k_usb_f_via_modem.ko                       11008  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/c2k_usb_f_via_pcv.ko                         11000  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/camera_af_media.ko                           19992  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/camera_dpe_isp70.ko                         428032  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/camera_eeprom.ko                             85456  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/ccci_auxadc.ko                               14560  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/ccci_ccif.ko                                193312  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/ccci_dpmaif.ko                              599176  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/ccci_fsm_scp.ko                              31080  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/ccci_md_all.ko                              923248  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/ccci_md_clk.ko                               12744  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/ccci_rtc.ko                                  14104  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/ccci_util_lib.ko                            230152  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/ccd_rpmsg.ko                                 54512  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/ccmni.ko                                     59776  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/charger_cooling.ko                           21072  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/clk-dbg-mt6895.ko                            38512  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/clk-disable-unused.ko                        13640  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/cmdq-sec-drv.ko                              98880  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/cmdq-test.ko                                 87736  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/connadp.ko                                   81024  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/connfem.ko                                   83304  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/conninfra.ko                               1114200  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/connscp.ko                                   60712  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/cpudvfs.ko                                   28168  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/cpufreq_sugov_ext.ko                         69312  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/cpuqos_v3.ko                                 87832  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/csc_driver.ko                                69008  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/dw9781c.ko                                  124728  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/dw9800k.ko                                   19248  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/dw9800v.ko                                   21624  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/dw9800vpd2314.ko                             21632  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/dw9800w.ko                                   19248  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/elliptic-ultrasound.ko                      124288  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/emi-mpu-hook-v1.ko                           10912  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/fan53870.ko                                  30744  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/fhctl.ko                                    166600  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/flashlight.ko                                80400  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/fmradio_drv_connac2x.ko                     543304  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/fp_dispatch_event.ko                         34184  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/fp_id.ko                                     31072  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/fpsgo.ko                                     63288  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/frs.ko                                       19544  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/ged.ko                                      424064  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/gf3956.ko                                    74016  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/gf9578.ko                                    74360  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/gps_drv_dl_v050.ko                          498984  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/gps_pwr.ko                                   22024  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/gps_scp.ko                                   30312  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/gpueb.ko                                    108208  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/gt9764.ko                                    18704  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/gt9772a.ko                                   18720  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/gt9772b.ko                                   21376  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/gt9772c.ko                                   21696  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/gt9772h.ko                                   23936  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/gt9896s.ko                                  213024  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/gz_ipc_mod.ko                                96576  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/gz_irq_mod.ko                                28864  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/gz_log_mod.ko                                30360  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/gz_main_mod.ko                               89952  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/gz_trusty_mod.ko                             52520  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/gz_tz_system.ko                              79896  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/gz_virtio_mod.ko                             41408  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/handshake_counter.ko                         19056  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/hf_manager.ko                                72240  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/imgsensor-glue.ko                            13848  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/imgsensor.ko                                602128  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/jpeg-driver.ko                              117864  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/lc898229.ko                                  19648  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/lm3644.ko                                    43248  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/load_track.ko                                21736  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/logd_kernel.ko                               24496  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/mali_kbase_mt6895_r38.ko                   2267080  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/mali_mgm_mt6895_r38.ko                       27200  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/mali_prot_alloc_mt6895_r38.ko                21848  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/max20328-i2c.ko                              74104  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/mcupm.ko                                     57648  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/md_cooling_all.ko                            51528  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/mddp.ko                                     178184  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/met.ko                                     1147288  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/met_backlight_api.ko                         10656  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/met_emi_api.ko                               11808  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/met_gpu_adv_api.ko                           11808  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/met_gpu_api.ko                               13528  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/met_ipi_api.ko                               13000  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/met_mcupm_api.ko                             12216  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/met_scmi_api.ko                              13208  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/met_sspm_api.ko                              12328  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/met_vcore_api.ko                             12816  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/msync2_frd.ko                                13768  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/mt6368-accdet.ko                            118864  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/mt6895-mt6368.ko                             88312  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/mtk-afe-external.ko                          14048  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/mtk-btcvsd.ko                                48744  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/mtk-cam-isp.ko                             2711872  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/mtk-cam-plat-mt6895.ko                       12768  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/mtk-cam-plat-util.ko                         20664  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/mtk-composite.ko                             19736  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/mtk-cqdma.ko                                 47712  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/mtk-dvfsrc-start.ko                          11056  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/mtk-ipesys-me.ko                             28928  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/mtk-lpm-dbg-common-v1.ko                    186088  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/mtk-lpm-dbg-mt6895.ko                       134224  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/mtk-lpm-plat-v1.ko                           36944  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/mtk-lpm.ko                                  105448  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/mtk-mbox.ko                                  41368  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/mtk-pm-domain-disable-unused.ko              10992  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/mtk-pmic-oc-debug.ko                         24624  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/mtk-pwm.ko                                  139544  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/mtk-scp-ultra.ko                             14672  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/mtk-scp-vow.ko                               11112  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/mtk-soc-offload-common.ko                    41976  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/mtk-sp-spk-amp.ko                            23728  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/mtk-ssc-dbg-v2.ko                            15944  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/mtk-ssc.ko                                   26648  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/mtk-swpm-dbg-common-v1.ko                    17768  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/mtk-swpm-dbg-v6895.ko                        67016  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/mtk-swpm.ko                                  45776  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/mtk-vcodec-common.ko                         77040  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/mtk-vcodec-dec-v2.ko                        306944  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/mtk-vcodec-enc-v2.ko                        366432  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/mtk-vmm-dbg.ko                               14344  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/mtk-vmm-regulator.ko                         65808  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/mtk-vow.ko                                  208272  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/mtk_aie.ko                                 5912808  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/mtk_battery_oc_throttling.ko                 30552  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/mtk_bp_thl.ko                                29688  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/mtk_ccd_remoteproc.ko                        45656  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/mtk_ccu.ko                                   82392  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/mtk_cm_ipi.ko                                15120  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/mtk_cm_mgr.ko                                67656  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/mtk_cm_mgr_mt6895.ko                         43024  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/mtk_core_ctl.ko                             124240  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/mtk_cpu_power_throttling.ko                  16432  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/mtk_dynamic_loading_throttling.ko            28936  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/mtk_fpsgo.ko                                794512  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/mtk_gpu_hal.ko                               62288  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/mtk_gpu_qos.ko                               26256  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/mtk_gpufreq_mt6895.ko                       238456  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/mtk_gpufreq_wrapper.ko                      150528  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/mtk_hcp.ko                                  135640  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/mtk_heap_debug.ko                            74968  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/mtk_imgsys_v4l2.ko                          629352  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/mtk_irtx_pwm.ko                              17136  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/mtk_jpeg.ko                                  89672  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/mtk_low_battery_throttling.ko                20112  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/mtk_md_power_throttling.ko                   14408  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/mtk_mdpm.ko                                  75624  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/mtk_pbm.ko                                   52824  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/mtk_perf_common.ko                           93456  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/mtk_perf_ioctl.ko                            40904  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/mtk_qos.ko                                   46968  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/mtk_rpmsg_mbox.ko                            17360  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/mtk_sec_heap.ko                              65616  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/mtk_tinysys_ipi.ko                           32840  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/mtk_u_ether.ko                               69992  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/mtk_usb_f_rndis.ko                           71512  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/nvmem-mt635x-efuse.ko                        16128  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/ocp81373.ko                                  44480  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/pda_drv_mt6895.ko                           153992  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/pem_driver.ko                                83744  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/pmic_temp.ko                                 30376  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/pmsr.ko                                      25096  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/powerhal_cpu_ctrl.ko                         28256  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/qcom_pm8008-regulator.ko                     44952  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/reboot-mode.ko                               16048  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/richtek_spm_cls.ko                           30056  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/rpmb-mtk.ko                                  86576  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/rpmb.ko                                      27120  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/rps_perf.ko                                  12080  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/rumbas4sw.ko                                163680  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/sar_power.ko                                 25736  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/sarpower_class.ko                            19824  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/scheduler.ko                                256656  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/scp.ko                                      443928  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/sec.ko                                      129544  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/sec_ese_power.ko                             21760  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/sec_nfc.ko                                   66112  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/sensorhub.ko                                111792  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/sensorhub_monitor.ko                         14776  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/sensors_class.ko                             28464  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/sn100.ko                                     64872  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/sn100_spi.ko                                 24880  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/snd-soc-audiodsp-common.ko                  173440  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/snd-soc-aw87xxx.ko                          173568  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/snd-soc-mt6368.ko                           278904  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/snd-soc-mt6895-afe.ko                       794008  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/snd-soc-mtk-common.ko                       110632  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/snd-soc-mtk-scp-ultra.ko                     75840  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/snd-soc-rt5512.ko                            63568  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/snd-soc-sipa-tuning.ko                       29552  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/snd-soc-sipa.ko                             155584  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/snd-soc-tfa9874.ko                          468160  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/soc_temp_lvts.ko                            111136  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/spmi-mtk-mpu.ko                              15664  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/spmtwam.ko                                   47520  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/sspm_v3.ko                                   49648  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/syscon-reboot-mode.ko                        12648  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/task_turbo.ko                               127080  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/thermal-generic-adc.ko                       14456  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/thermal_interface.ko                        105760  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/thermal_trace.ko                            149032  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/tmf8801.ko                                  158336  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/trace_mmstat.ko                              51560  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/trusted_mem.ko                              148936  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/typec_switch.ko                              29360  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/uload_ind.ko                                 48576  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/v4l2-fwnode.ko                               34912  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/vcp.ko                                      296688  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/vdec-fmt.ko                                 237904  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/vfp_spi.ko                                   15096  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/vivo-audio-ktv.ko                            40240  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/vivo-codec-common-node.ko                    38864  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/vivo_mb.ko                                  117160  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/vivo_soc_codec.ko                            27432  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/vivo_ts.ko                                 9095928  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/vsen_sensorhub.ko                            23704  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/widevine_driver.ko                           27080  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/wlan_drv_gen4m_6895.ko                     5415448  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/wmt_chrdev_wifi_connac2.ko                  123528  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/zram.ko                                     455704  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/5.10-gki/zsmalloc.ko                                  77544  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions aarch64
+lib/modules/adsp-v2.ko                                            30696  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/ak7314.ko                                             22144  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/ak7375c.ko                                            18608  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/ak7377a.ko                                            19792  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/ak7377d.ko                                            20352  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/apu_top.ko                                           462728  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/apusys.ko                                           2627040  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/arm_dsu_pmu.ko                                        35688  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/asix.ko                                              111200  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/atf_logger.ko                                         52880  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/audio_ipi.ko                                         183240  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/aw36515fcr.ko                                         43560  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/ax88179_178a.ko                                       72208  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/backlight_cooling.ko                                  15312  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/bbklog_enable.ko                                      26464  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/board_temp.ko                                         20896  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/bt_drv_6895.ko                                       575384  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/btif_drv.ko                                          314400  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/bu64253gwz.ko                                         19872  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/c2k_usb.ko                                            96432  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/c2k_usb_f_via_atc.ko                                  11000  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/c2k_usb_f_via_ets.ko                                  11000  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/c2k_usb_f_via_gps.ko                                  11000  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/c2k_usb_f_via_modem.ko                                11008  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/c2k_usb_f_via_pcv.ko                                  11000  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/camera_af_media.ko                                    19992  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/camera_dpe_isp70.ko                                  428032  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/camera_eeprom.ko                                      85456  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/ccci_auxadc.ko                                        14560  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/ccci_ccif.ko                                         193312  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/ccci_dpmaif.ko                                       599176  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/ccci_fsm_scp.ko                                       31080  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/ccci_md_all.ko                                       923248  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/ccci_md_clk.ko                                        12744  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/ccci_rtc.ko                                           14104  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/ccci_util_lib.ko                                     230152  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/ccd_rpmsg.ko                                          54512  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/ccmni.ko                                              59776  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/charger_cooling.ko                                    21072  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/clk-dbg-mt6895.ko                                     38512  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/clk-disable-unused.ko                                 13640  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/cmdq-sec-drv.ko                                       98880  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/cmdq-test.ko                                          87736  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/connadp.ko                                            81024  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/connfem.ko                                            83416  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/conninfra.ko                                        1114248  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/connscp.ko                                            60712  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/cpudvfs.ko                                            28168  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/cpufreq_sugov_ext.ko                                  70752  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/cpuqos_v3.ko                                          87832  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/csc_driver.ko                                         69944  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/dw9781c.ko                                           124728  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/dw9800k.ko                                            19248  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/dw9800v.ko                                            21624  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/dw9800vpd2314.ko                                      21632  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/dw9800w.ko                                            19248  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/elliptic-ultrasound.ko                               124288  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/emi-mpu-hook-v1.ko                                    10912  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/fan53870.ko                                           30808  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/fhctl.ko                                             166600  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/flashlight.ko                                         80400  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/fmradio_drv_connac2x.ko                              545488  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/fp_dispatch_event.ko                                  34184  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/fp_id.ko                                              31072  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/fpsgo.ko                                              63288  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/frs.ko                                                19544  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/ged.ko                                               424064  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/gf3956.ko                                             74016  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/gf9578.ko                                             74360  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/gps_drv_dl_v050.ko                                   499032  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/gps_pwr.ko                                            22088  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/gps_scp.ko                                            30360  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/gpueb.ko                                             108208  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/gt9764.ko                                             18704  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/gt9772a.ko                                            18720  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/gt9772b.ko                                            21376  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/gt9772c.ko                                            21696  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/gt9772h.ko                                            23936  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/gt9896s.ko                                           213088  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/gz_ipc_mod.ko                                         96576  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/gz_irq_mod.ko                                         28864  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/gz_log_mod.ko                                         30360  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/gz_main_mod.ko                                        90016  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/gz_trusty_mod.ko                                      52520  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/gz_tz_system.ko                                       79896  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/gz_virtio_mod.ko                                      41408  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/handshake_counter.ko                                  19352  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/hf_manager.ko                                         72240  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/imgsensor-glue.ko                                     13848  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/imgsensor.ko                                         602128  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/jpeg-driver.ko                                       117864  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/lc898229.ko                                           19648  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/lm3644.ko                                             43248  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/load_track.ko                                         21736  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/logd_kernel.ko                                        24496  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/mali_kbase_mt6895_r38.ko                            2267080  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/mali_mgm_mt6895_r38.ko                                27200  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/mali_prot_alloc_mt6895_r38.ko                         21848  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/max20328-i2c.ko                                       74104  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/mcupm.ko                                              57648  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/md_cooling_all.ko                                     51528  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/mddp.ko                                              178184  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/met.ko                                              1148096  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/met_backlight_api.ko                                  10656  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/met_emi_api.ko                                        11808  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/met_gpu_adv_api.ko                                    11808  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/met_gpu_api.ko                                        13528  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/met_ipi_api.ko                                        13064  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/met_mcupm_api.ko                                      12216  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/met_scmi_api.ko                                       13208  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/met_sspm_api.ko                                       12328  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/met_vcore_api.ko                                      12816  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/msync2_frd.ko                                         13768  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/mt6368-accdet.ko                                     118928  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/mt6895-mt6368.ko                                      88312  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/mtk-afe-external.ko                                   14048  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/mtk-btcvsd.ko                                         48744  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/mtk-cam-isp.ko                                      2711872  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/mtk-cam-plat-mt6895.ko                                12768  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/mtk-cam-plat-util.ko                                  20664  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/mtk-composite.ko                                      19736  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/mtk-cqdma.ko                                          47712  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/mtk-dvfsrc-start.ko                                   11120  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/mtk-ipesys-me.ko                                      28928  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/mtk-lpm-dbg-common-v1.ko                             186088  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/mtk-lpm-dbg-mt6895.ko                                134224  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/mtk-lpm-plat-v1.ko                                    36944  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/mtk-lpm.ko                                           105448  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/mtk-mbox.ko                                           41368  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/mtk-pm-domain-disable-unused.ko                       10992  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/mtk-pmic-oc-debug.ko                                  24624  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/mtk-pwm.ko                                           139544  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/mtk-scp-ultra.ko                                      14672  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/mtk-scp-vow.ko                                        11112  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/mtk-soc-offload-common.ko                             41976  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/mtk-sp-spk-amp.ko                                     23728  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/mtk-ssc-dbg-v2.ko                                     15944  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/mtk-ssc.ko                                            26648  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/mtk-swpm-dbg-common-v1.ko                             17768  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/mtk-swpm-dbg-v6895.ko                                 67016  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/mtk-swpm.ko                                           45776  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/mtk-vcodec-common.ko                                  77104  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/mtk-vcodec-dec-v2.ko                                 306944  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/mtk-vcodec-enc-v2.ko                                 366432  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/mtk-vmm-dbg.ko                                        14344  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/mtk-vmm-regulator.ko                                  65808  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/mtk-vow.ko                                           208272  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/mtk_aie.ko                                          5912808  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/mtk_battery_oc_throttling.ko                          30552  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/mtk_bp_thl.ko                                         29688  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/mtk_ccd_remoteproc.ko                                 45656  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/mtk_ccu.ko                                            82392  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/mtk_cm_ipi.ko                                         15120  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/mtk_cm_mgr.ko                                         67656  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/mtk_cm_mgr_mt6895.ko                                  43024  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/mtk_core_ctl.ko                                      124304  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/mtk_cpu_power_throttling.ko                           16432  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/mtk_dynamic_loading_throttling.ko                     28936  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/mtk_fpsgo.ko                                         798048  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/mtk_gpu_hal.ko                                        62288  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/mtk_gpu_qos.ko                                        26256  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/mtk_gpufreq_mt6895.ko                                238456  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/mtk_gpufreq_wrapper.ko                               150528  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/mtk_hcp.ko                                           135640  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/mtk_heap_debug.ko                                     75032  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/mtk_imgsys_v4l2.ko                                   629352  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/mtk_irtx_pwm.ko                                       17136  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/mtk_jpeg.ko                                           89672  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/mtk_low_battery_throttling.ko                         20112  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/mtk_md_power_throttling.ko                            14408  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/mtk_mdpm.ko                                           75624  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/mtk_pbm.ko                                            52824  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/mtk_perf_common.ko                                    93456  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/mtk_perf_ioctl.ko                                     41896  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/mtk_qos.ko                                            46968  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/mtk_rpmsg_mbox.ko                                     17360  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/mtk_sec_heap.ko                                       65616  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/mtk_tinysys_ipi.ko                                    32840  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/mtk_u_ether.ko                                        70056  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/mtk_usb_f_rndis.ko                                    71512  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/nvmem-mt635x-efuse.ko                                 16128  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/ocp81373.ko                                           44480  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/pda_drv_mt6895.ko                                    153992  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/pem_driver.ko                                        194624  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/pmic_temp.ko                                          30440  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/pmsr.ko                                               25096  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/powerhal_cpu_ctrl.ko                                  28256  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/qcom_pm8008-regulator.ko                              44952  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/reboot-mode.ko                                        16048  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/richtek_spm_cls.ko                                    30056  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/rpmb-mtk.ko                                           86576  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/rpmb.ko                                               27120  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/rps_perf.ko                                           12144  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/rumbas4sw.ko                                         163680  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/sar_power.ko                                          25736  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/sarpower_class.ko                                     19824  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/scheduler.ko                                         274440  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/scp.ko                                               443928  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/sec.ko                                               129544  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/sec_ese_power.ko                                      21760  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/sec_nfc.ko                                            66112  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/sensorhub.ko                                         111792  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/sensorhub_monitor.ko                                  14776  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/sensors_class.ko                                      28464  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/sn100.ko                                              64872  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/sn100_spi.ko                                          24880  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/snd-soc-audiodsp-common.ko                           173440  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/snd-soc-aw87xxx.ko                                   173568  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/snd-soc-mt6368.ko                                    278904  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/snd-soc-mt6895-afe.ko                                794008  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/snd-soc-mtk-common.ko                                110632  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/snd-soc-mtk-scp-ultra.ko                              75840  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/snd-soc-rt5512.ko                                     63568  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/snd-soc-sipa-tuning.ko                                29552  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/snd-soc-sipa.ko                                      155584  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/snd-soc-tfa9874.ko                                   468224  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/soc_temp_lvts.ko                                     111200  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/spmi-mtk-mpu.ko                                       15664  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/spmtwam.ko                                            47520  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/sspm_v3.ko                                            49648  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/syscon-reboot-mode.ko                                 12648  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/task_turbo.ko                                        127080  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/thermal-generic-adc.ko                                14456  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/thermal_interface.ko                                 105760  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/thermal_trace.ko                                     149032  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/tmf8801.ko                                           158336  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/trace_mmstat.ko                                       51560  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/trusted_mem.ko                                       149000  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/typec_switch.ko                                       29360  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/uload_ind.ko                                          48576  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/v4l2-fwnode.ko                                        34912  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/vcp.ko                                               296688  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/vdec-fmt.ko                                          237904  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/vfp_spi.ko                                            15096  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/vivo-audio-ktv.ko                                     40240  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/vivo-codec-common-node.ko                             38864  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/vivo_mb.ko                                           117160  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/vivo_soc_codec.ko                                     27432  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/vivo_ts.ko                                          9095928  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/vsen_sensorhub.ko                                     23704  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/widevine_driver.ko                                    27080  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/wlan_drv_gen4m_6895.ko                              5415448  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/wmt_chrdev_wifi_connac2.ko                           123528  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/zram.ko                                              457136  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
+lib/modules/zsmalloc.ko                                           77544  5.10.246-android12-9-gcfd3430d0090-dirty SMP preempt mod_unload modversions vivo aarch64
