@@ -1,0 +1,141 @@
+name: kernel-build
+
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: "构建目标：ack = Google ACK 原树；vivo = vivo 发布的 tarball"
+        type: choice
+        options: [ack, vivo]
+        default: ack
+      ref:
+        description: "ACK tag/分支（target=ack 时生效）"
+        default: "android12-5.10.245_r00"
+      defconfig:
+        description: "defconfig 名字"
+        default: "gki_defconfig"
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/**"
+      - "scripts/**"
+      - "README.md"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 释放磁盘空间
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android /usr/local/share/boost \
+                      "$AGENT_TOOLSDIRECTORY" /usr/share/swift /usr/lib/jvm || true
+          sudo apt-get clean
+          docker image prune -af || true
+          df -h /
+
+      - name: 安装依赖
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq bc bison flex libssl-dev libelf-dev cpio \
+            gcc-aarch64-linux-gnu binutils-aarch64-linux-gnu lz4 zstd kmod rsync
+
+      - name: 缓存 clang 工具链
+        uses: actions/cache@v4
+        with:
+          path: toolchain/clang
+          key: clang-r416183b-android12-release-v1
+
+      - name: 拉取 AOSP clang 工具链
+        run: |
+          set -e
+          CLANG_BIN="toolchain/clang/clang-r416183b/bin"
+          if [ ! -x "$CLANG_BIN/clang" ]; then
+            mkdir -p toolchain/clang && cd toolchain/clang
+            git init -q .
+            git remote add origin https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86
+            git config core.sparseCheckout true
+            echo "clang-r416183b/*" > .git/info/sparse-checkout
+            git fetch -q --depth 1 origin android12-release
+            git checkout -q FETCH_HEAD
+            cd ../..
+          fi
+          "$CLANG_BIN/clang" --version | head -2
+          echo "CLANG_BIN=$PWD/$CLANG_BIN" >> "$GITHUB_ENV"
+
+      - name: 获取内核源码
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          mkdir -p src
+          if [ "${{ inputs.target }}" = "vivo" ]; then
+            echo "== 下载 vivo 发布的源码（release asset）=="
+            gh release download vivo-source --repo "${{ github.repository }}" \
+              --pattern "android_*.tar.gz" --dir . --clobber
+            tar -xzf android_*.tar.gz -C src
+          else
+            echo "== 稀疏克隆 ACK: ${{ inputs.ref }} =="
+            mkdir -p ackrepo
+            cd ackrepo
+            git init -q .
+            git remote add origin https://android.googlesource.com/kernel/common
+            git config core.sparseCheckout false
+            git fetch -q --depth 1 origin "refs/tags/${{ inputs.ref }}:refs/tags/build"
+            git checkout -q build
+            cd ..
+            rsync -a --exclude .git ackrepo/ src/
+          fi
+          echo "== 源码概况 =="
+          head -5 src/Makefile
+          du -sh src
+          find src -type f | wc -l
+
+      - name: 配置
+        run: |
+          set -e
+          make -C src O="$PWD/out" ARCH=arm64 \
+            CC="$CLANG_BIN/clang" LD="$CLANG_BIN/ld.lld" \
+            AR="$CLANG_BIN/llvm-ar" NM="$CLANG_BIN/llvm-nm" \
+            OBJCOPY="$CLANG_BIN/llvm-objcopy" OBJDUMP="$CLANG_BIN/llvm-objdump" \
+            STRIP="$CLANG_BIN/llvm-strip" READELF="$CLANG_BIN/llvm-readelf" \
+            CLANG_TRIPLE=aarch64-linux-gnu- CROSS_COMPILE=aarch64-linux-gnu- \
+            LLVM_IAS=1 HOSTCC="$CLANG_BIN/clang" HOSTCXX="$CLANG_BIN/clang++" \
+            "${{ inputs.defconfig }}"
+
+      - name: 编译
+        run: |
+          set -e
+          make -C src O="$PWD/out" ARCH=arm64 -j"$(nproc)" \
+            CC="$CLANG_BIN/clang" LD="$CLANG_BIN/ld.lld" \
+            AR="$CLANG_BIN/llvm-ar" NM="$CLANG_BIN/llvm-nm" \
+            OBJCOPY="$CLANG_BIN/llvm-objcopy" OBJDUMP="$CLANG_BIN/llvm-objdump" \
+            STRIP="$CLANG_BIN/llvm-strip" READELF="$CLANG_BIN/llvm-readelf" \
+            CLANG_TRIPLE=aarch64-linux-gnu- CROSS_COMPILE=aarch64-linux-gnu- \
+            LLVM_IAS=1 HOSTCC="$CLANG_BIN/clang" HOSTCXX="$CLANG_BIN/clang++" \
+            Image.gz
+
+      - name: 汇总
+        run: |
+          ls -la out/arch/arm64/boot/ || true
+          echo "--- 版本 ---"
+          cat out/include/config/kernel.release 2>/dev/null || true
+          df -h /
+
+      - name: 上传产物
+        uses: actions/upload-artifact@v4
+        with:
+          name: kernel-${{ inputs.target }}-${{ inputs.defconfig }}
+          path: |
+            out/arch/arm64/boot/Image.gz
+            out/arch/arm64/boot/Image
+            out/System.map
+            out/.config
+            out/include/config/kernel.release
+          if-no-files-found: warn
+          retention-days: 30
