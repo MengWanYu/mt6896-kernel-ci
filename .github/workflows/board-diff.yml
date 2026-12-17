@@ -39,11 +39,16 @@ jobs:
           set -e
           python3 tools/board_diff.py dts/z8/z8-overlay.dts \
             xaga/arch/arm64/boot/dts/vendor board-diff.md
-          head -40 board-diff.md
+          head -20 board-diff.md
+          echo "=== compatible 级 ==="
+          python3 tools/compat_diff.py dts/z8/z8-overlay.dts             xaga/arch/arm64/boot/dts/vendor compat-diff.md
+          head -40 compat-diff.md
 
       - name: 上传
         uses: actions/upload-artifact@v4
         with:
           name: board-diff
-          path: board-diff.md
+          path: |
+            board-diff.md
+            compat-diff.md
           retention-days: 30
