@@ -128,6 +128,13 @@ jobs:
           echo "COMMON=$COMMON" >> "$GITHUB_ENV"
           make -C src O="$PWD/out" $COMMON "$DEFCONFIG"
 
+      - name: 关闭 BTF（规避 runner 上 pahole 版本限制）
+        run: |
+          set -e
+          ./src/scripts/config --file out/.config -d DEBUG_INFO_BTF -d DEBUG_INFO_BTF_MODULES || true
+          make -C src O="$PWD/out" $COMMON olddefconfig
+          grep -E "CONFIG_DEBUG_INFO_BTF" out/.config || echo "BTF 已关闭"
+
       - name: 编译
         run: |
           set -e
