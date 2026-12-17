@@ -1,0 +1,1351 @@
+# Z8 板级节点 vs xaga 7.3 板级 DTS
+
+- Z8 overlay 里的节点：**1134**
+- xaga 板级 DTS 目录：89 个文件，**833** 个节点
+- 两边同名：**30**
+- 仅 Z8 有：**1104**
+- 仅 xaga 有：**803**
+
+## 两边同名（大概率可照搬，需核对外设型号）
+
+- `aud_dat_miso0_on` — xaga: `mediatek/plato-mt6895.dtsi`
+- `aud_dat_mosi_on` — xaga: `mediatek/plato-mt6895.dtsi`
+- `backlight` — xaga: `mediatek/aristotle-mt6895.dtsi, mediatek/k6895v1_64.dts`
+- `bq28z610` — xaga: `mediatek/aristotle-mt6895.dtsi, mediatek/xaga-mt6895.dtsi`
+- `bt` — xaga: `mediatek/k6895v1_64.dts, mediatek/k6983v1_64.dts`
+- `camera_af_main` — xaga: `mediatek/aristotle_mt6895_camera_v4l2.dtsi, mediatek/cust_mt6873_camera_v4l2.dtsi`
+- `epa_elna_mtk` — xaga: `mediatek/k6895v1_64.dts, mediatek/k6983v1_64.dts`
+- `fingerprint` — xaga: `mediatek/cust_mt6895_fingerprint.dtsi, mediatek/cust_mt6983_fingerprint.dtsi`
+- `flags-1` — xaga: `mediatek/k6895v1_64.dts, mediatek/k6983v1_64.dts`
+- `flags-10` — xaga: `mediatek/k6895v1_64.dts, mediatek/xiaomi-mt6895-common.dtsi`
+- `flags-11` — xaga: `mediatek/k6895v1_64.dts, mediatek/xiaomi-mt6895-common.dtsi`
+- `flags-12` — xaga: `mediatek/k6895v1_64.dts, mediatek/xiaomi-mt6895-common.dtsi`
+- `flags-2` — xaga: `mediatek/k6895v1_64.dts, mediatek/k6983v1_64.dts`
+- `flags-3` — xaga: `mediatek/k6895v1_64.dts, mediatek/k6983v1_64.dts`
+- `flags-4` — xaga: `mediatek/k6895v1_64.dts, mediatek/k6983v1_64.dts`
+- `flags-5` — xaga: `mediatek/k6895v1_64.dts, mediatek/k6983v1_64.dts`
+- `flags-6` — xaga: `mediatek/k6895v1_64.dts, mediatek/k6983v1_64.dts`
+- `flags-7` — xaga: `mediatek/k6895v1_64.dts, mediatek/k6983v1_64.dts`
+- `flags-8` — xaga: `mediatek/k6895v1_64.dts, mediatek/k6983v1_64.dts`
+- `flags-9` — xaga: `mediatek/k6895v1_64.dts, mediatek/k6983v1_64.dts`
+- `panel1` — xaga: `mediatek/aristotle-mt6895.dtsi, mediatek/k6895v1_64.dts`
+- `pins_cmd0_dat` — xaga: `mediatek/mt6853.dtsi, mediatek/mt6873.dtsi`
+- `pins_cmd1_dat` — xaga: `mediatek/k6895v1_64.dts, mediatek/mt6853.dtsi`
+- `pins_cmd2_dat` — xaga: `mediatek/k6895v1_64.dts, mediatek/mt6853.dtsi`
+- `pins_cmd3_dat` — xaga: `mediatek/k6895v1_64.dts, mediatek/mt6853.dtsi`
+- `pins_cmd4_dat` — xaga: `mediatek/plato-mt6895.dtsi, mediatek/xiaomi-aristotle-mt6895-fingerprint.dtsi`
+- `pins_cmd_dat` — xaga: `mediatek/aristotle-mt6895.dtsi, mediatek/aristotle_mt6895_camera_v4l2.dtsi`
+- `port` — xaga: `mediatek/aristotle-mt6895.dtsi, mediatek/aristotle_mt6895_camera_v4l2.dtsi`
+- `ports` — xaga: `mediatek/aristotle-mt6895.dtsi, mediatek/k6895v1_64.dts`
+- `wifi` — xaga: `mediatek/k6895v1_64.dts, mediatek/k6983v1_64.dts`
+
+## 仅 Z8 有（必须重写或移植）
+
+- `MTEE`
+- `SM5109`
+- `SecureVideoPath`
+- `accdetdefault`
+- `accdeteint`
+- `aud_clk_mosi_off`
+- `aud_clk_mosi_on`
+- `aud_dat_miso0_off`
+- `aud_dat_miso1_off`
+- `aud_dat_miso1_on`
+- `aud_dat_miso2_off`
+- `aud_dat_miso2_on`
+- `aud_dat_mosi_ch34_off`
+- `aud_dat_mosi_ch34_on`
+- `aud_dat_mosi_off`
+- `aud_gpio_i2s0_off`
+- `aud_gpio_i2s0_on`
+- `aud_gpio_i2s3_off`
+- `aud_gpio_i2s3_on`
+- `aud_nle_mosi_off`
+- `aud_nle_mosi_on`
+- `aw8697_haptic`
+- `aw87xxx_pa`
+- `aw_rtp_effects`
+- `camdefault`
+- `camera0`
+- `camera1`
+- `camera2`
+- `camera_eeprom0`
+- `camera_eeprom1`
+- `camera_eeprom2`
+- `camera_ois_main`
+- `camera_pins_cam0_mclk_2ma`
+- `camera_pins_cam0_mclk_4ma`
+- `camera_pins_cam0_mclk_6ma`
+- `camera_pins_cam0_mclk_8ma`
+- `camera_pins_cam0_mclk_off`
+- `camera_pins_cam1_mclk_2ma`
+- `camera_pins_cam1_mclk_4ma`
+- `camera_pins_cam1_mclk_6ma`
+- `camera_pins_cam1_mclk_8ma`
+- `camera_pins_cam1_mclk_off`
+- `camera_pins_cam2_mclk_2ma`
+- `camera_pins_cam2_mclk_4ma`
+- `camera_pins_cam2_mclk_6ma`
+- `camera_pins_cam2_mclk_8ma`
+- `camera_pins_cam2_mclk_off`
+- `card_sim_detect`
+- `conninfra_pins_default`
+- `default`
+- `effect_0`
+- `effect_1`
+- `effect_1001`
+- `effect_1002`
+- `effect_1003`
+- `effect_1004`
+- `effect_1005`
+- `effect_1006`
+- `effect_1007`
+- `effect_1008`
+- `effect_1009`
+- `effect_1010`
+- `effect_1011`
+- `effect_1012`
+- `effect_1013`
+- `effect_1014`
+- `effect_1015`
+- `effect_1016`
+- `effect_1017`
+- `effect_1018`
+- `effect_1019`
+- `effect_1020`
+- `effect_1021`
+- `effect_1022`
+- `effect_1023`
+- `effect_1024`
+- `effect_1025`
+- `effect_1026`
+- `effect_1027`
+- `effect_1028`
+- `effect_1029`
+- `effect_1030`
+- `effect_1031`
+- `effect_1032`
+- `effect_1033`
+- `effect_1034`
+- `effect_1035`
+- `effect_1036`
+- `effect_1037`
+- `effect_1038`
+- `effect_1039`
+- `effect_1040`
+- `effect_1041`
+- `effect_1042`
+- `effect_1043`
+- `effect_1044`
+- `effect_1045`
+- `effect_1046`
+- `effect_1047`
+- `effect_1048`
+- `effect_1049`
+- `effect_1050`
+- `effect_1051`
+- `effect_1052`
+- `effect_1053`
+- `effect_1054`
+- `effect_1055`
+- `effect_1056`
+- `effect_1057`
+- `effect_1058`
+- `effect_1059`
+- `effect_1060`
+- `effect_1061`
+- `effect_1062`
+- `effect_1063`
+- `effect_1064`
+- `effect_1065`
+- `effect_1066`
+- `effect_1067`
+- `effect_1068`
+- `effect_1069`
+- `effect_1070`
+- `effect_1071`
+- `effect_1072`
+- `effect_1073`
+- `effect_1074`
+- `effect_1075`
+- `effect_1076`
+- `effect_1077`
+- `effect_1078`
+- `effect_1079`
+- `effect_1080`
+- `effect_1201`
+- `effect_1202`
+- `effect_1203`
+- `effect_1204`
+- `effect_1205`
+- `effect_1206`
+- `effect_1207`
+- `effect_1208`
+- `effect_1209`
+- `effect_1210`
+- `effect_1211`
+- `effect_1212`
+- `effect_1213`
+- `effect_1214`
+- `effect_1215`
+- `effect_1216`
+- `effect_1217`
+- `effect_1218`
+- `effect_1219`
+- `effect_1220`
+- `effect_1221`
+- `effect_1222`
+- `effect_1223`
+- `effect_1224`
+- `effect_1225`
+- `effect_1226`
+- `effect_1227`
+- `effect_1228`
+- `effect_1229`
+- `effect_1230`
+- `effect_1231`
+- `effect_1232`
+- `effect_1233`
+- `effect_1234`
+- `effect_1235`
+- `effect_1236`
+- `effect_1237`
+- `effect_1238`
+- `effect_1239`
+- `effect_1240`
+- `effect_1241`
+- `effect_1242`
+- `effect_1243`
+- `effect_1244`
+- `effect_1245`
+- `effect_1246`
+- `effect_1247`
+- `effect_1248`
+- `effect_1249`
+- `effect_1250`
+- `effect_1251`
+- `effect_1252`
+- `effect_1253`
+- `effect_1254`
+- `effect_1255`
+- `effect_1256`
+- `effect_1257`
+- `effect_1258`
+- `effect_1259`
+- `effect_1260`
+- `effect_1261`
+- `effect_1262`
+- `effect_1263`
+- `effect_1264`
+- `effect_1265`
+- `effect_1266`
+- `effect_1267`
+- `effect_1268`
+- `effect_1269`
+- `effect_1270`
+- `effect_1271`
+- `effect_1272`
+- `effect_1273`
+- `effect_1274`
+- `effect_1275`
+- `effect_1276`
+- `effect_1277`
+- `effect_1278`
+- `effect_1279`
+- `effect_1280`
+- `effect_1281`
+- `effect_1282`
+- `effect_1283`
+- `effect_1284`
+- `effect_1751`
+- `effect_1752`
+- `effect_1753`
+- `effect_1754`
+- `effect_1755`
+- `effect_1756`
+- `effect_1757`
+- `effect_1758`
+- `effect_1759`
+- `effect_1760`
+- `effect_1761`
+- `effect_1762`
+- `effect_1801`
+- `effect_1802`
+- `effect_1803`
+- `effect_1804`
+- `effect_1805`
+- `effect_1806`
+- `effect_1807`
+- `effect_1808`
+- `effect_1809`
+- `effect_1810`
+- `effect_1811`
+- `effect_1812`
+- `effect_1813`
+- `effect_1814`
+- `effect_1815`
+- `effect_1816`
+- `effect_1817`
+- `effect_1818`
+- `effect_1819`
+- `effect_1820`
+- `effect_1821`
+- `effect_1822`
+- `effect_1823`
+- `effect_1824`
+- `effect_1825`
+- `effect_1826`
+- `effect_1827`
+- `effect_1828`
+- `effect_1829`
+- `effect_1830`
+- `effect_1831`
+- `effect_1832`
+- `effect_1833`
+- `effect_1834`
+- `effect_1835`
+- `effect_1836`
+- `effect_1837`
+- `effect_1838`
+- `effect_1839`
+- `effect_1840`
+- `effect_1841`
+- `effect_1842`
+- `effect_1843`
+- `effect_1844`
+- `effect_1845`
+- `effect_1846`
+- `effect_1847`
+- `effect_1848`
+- `effect_1849`
+- `effect_1850`
+- `effect_1851`
+- `effect_1852`
+- `effect_1853`
+- `effect_1854`
+- `effect_1855`
+- `effect_1856`
+- `effect_1857`
+- `effect_1858`
+- `effect_1859`
+- `effect_1860`
+- `effect_1861`
+- `effect_1862`
+- `effect_1863`
+- `effect_1864`
+- `effect_1865`
+- `effect_1866`
+- `effect_1867`
+- `effect_1868`
+- `effect_1869`
+- `effect_1870`
+- `effect_1871`
+- `effect_1872`
+- `effect_1873`
+- `effect_1874`
+- `effect_1875`
+- `effect_1876`
+- `effect_1877`
+- `effect_1878`
+- `effect_1879`
+- `effect_1880`
+- `effect_1881`
+- `effect_1882`
+- `effect_1883`
+- `effect_1884`
+- `effect_1885`
+- `effect_1886`
+- `effect_1887`
+- `effect_1888`
+- `effect_1889`
+- `effect_1890`
+- `effect_1891`
+- `effect_1892`
+- `effect_1893`
+- `effect_1894`
+- `effect_1895`
+- `effect_1896`
+- `effect_1897`
+- `effect_1898`
+- `effect_1901`
+- `effect_1902`
+- `effect_1903`
+- `effect_1904`
+- `effect_1905`
+- `effect_1906`
+- `effect_1907`
+- `effect_1908`
+- `effect_1909`
+- `effect_1910`
+- `effect_1911`
+- `effect_1912`
+- `effect_1913`
+- `effect_1914`
+- `effect_1915`
+- `effect_1916`
+- `effect_1917`
+- `effect_1918`
+- `effect_1919`
+- `effect_1920`
+- `effect_1921`
+- `effect_1922`
+- `effect_1923`
+- `effect_1924`
+- `effect_1925`
+- `effect_1926`
+- `effect_1927`
+- `effect_1928`
+- `effect_1929`
+- `effect_1930`
+- `effect_1931`
+- `effect_1932`
+- `effect_1933`
+- `effect_1934`
+- `effect_1935`
+- `effect_1936`
+- `effect_1937`
+- `effect_1938`
+- `effect_1939`
+- `effect_1940`
+- `effect_1941`
+- `effect_1942`
+- `effect_1943`
+- `effect_1944`
+- `effect_1945`
+- `effect_1946`
+- `effect_1947`
+- `effect_1948`
+- `effect_1949`
+- `effect_1950`
+- `effect_1951`
+- `effect_1952`
+- `effect_1953`
+- `effect_1954`
+- `effect_1955`
+- `effect_1956`
+- `effect_1957`
+- `effect_1958`
+- `effect_1959`
+- `effect_1960`
+- `effect_1961`
+- `effect_1962`
+- `effect_1963`
+- `effect_1964`
+- `effect_1965`
+- `effect_1966`
+- `effect_1967`
+- `effect_1968`
+- `effect_1969`
+- `effect_1970`
+- `effect_1971`
+- `effect_1972`
+- `effect_1973`
+- `effect_1974`
+- `effect_1975`
+- `effect_1976`
+- `effect_1977`
+- `effect_1978`
+- `effect_1979`
+- `effect_1980`
+- `effect_1981`
+- `effect_1982`
+- `effect_1983`
+- `effect_1984`
+- `effect_1985`
+- `effect_1986`
+- `effect_1987`
+- `effect_1988`
+- `effect_1989`
+- `effect_1990`
+- `effect_1991`
+- `effect_1992`
+- `effect_1993`
+- `effect_1994`
+- `effect_1995`
+- `effect_1996`
+- `effect_1997`
+- `effect_1998`
+- `effect_1999`
+- `effect_2`
+- `effect_25001`
+- `effect_26001`
+- `effect_26002`
+- `effect_26003`
+- `effect_26004`
+- `effect_26005`
+- `effect_26006`
+- `effect_2751`
+- `effect_2752`
+- `effect_2753`
+- `effect_2754`
+- `effect_2755`
+- `effect_2756`
+- `effect_2757`
+- `effect_2758`
+- `effect_2759`
+- `effect_2760`
+- `effect_2761`
+- `effect_2762`
+- `effect_28001`
+- `effect_2801`
+- `effect_2802`
+- `effect_2803`
+- `effect_2804`
+- `effect_2805`
+- `effect_2806`
+- `effect_2807`
+- `effect_2808`
+- `effect_2809`
+- `effect_2810`
+- `effect_2811`
+- `effect_2812`
+- `effect_2813`
+- `effect_2814`
+- `effect_2815`
+- `effect_2816`
+- `effect_2817`
+- `effect_2818`
+- `effect_2819`
+- `effect_2820`
+- `effect_2821`
+- `effect_2822`
+- `effect_2823`
+- `effect_2824`
+- `effect_2825`
+- `effect_2826`
+- `effect_2827`
+- `effect_2828`
+- `effect_2829`
+- `effect_2830`
+- `effect_2831`
+- `effect_2832`
+- `effect_2833`
+- `effect_2834`
+- `effect_2835`
+- `effect_2836`
+- `effect_2837`
+- `effect_2838`
+- `effect_2839`
+- `effect_2840`
+- `effect_2841`
+- `effect_2842`
+- `effect_2843`
+- `effect_2844`
+- `effect_2845`
+- `effect_2846`
+- `effect_2847`
+- `effect_2848`
+- `effect_2849`
+- `effect_2850`
+- `effect_2851`
+- `effect_2852`
+- `effect_2853`
+- `effect_2854`
+- `effect_2855`
+- `effect_2856`
+- `effect_2857`
+- `effect_2858`
+- `effect_2859`
+- `effect_2860`
+- `effect_2861`
+- `effect_2862`
+- `effect_2863`
+- `effect_2864`
+- `effect_2865`
+- `effect_2866`
+- `effect_2867`
+- `effect_2868`
+- `effect_2869`
+- `effect_2870`
+- `effect_2871`
+- `effect_2872`
+- `effect_2873`
+- `effect_2874`
+- `effect_2875`
+- `effect_2876`
+- `effect_2877`
+- `effect_2878`
+- `effect_2879`
+- `effect_2880`
+- `effect_2881`
+- `effect_2882`
+- `effect_2883`
+- `effect_2884`
+- `effect_2885`
+- `effect_2886`
+- `effect_2887`
+- `effect_2888`
+- `effect_2889`
+- `effect_2890`
+- `effect_2891`
+- `effect_2892`
+- `effect_2893`
+- `effect_2894`
+- `effect_2895`
+- `effect_2896`
+- `effect_2897`
+- `effect_2898`
+- `effect_2901`
+- `effect_2902`
+- `effect_2903`
+- `effect_2904`
+- `effect_2905`
+- `effect_2906`
+- `effect_2907`
+- `effect_2908`
+- `effect_2909`
+- `effect_2910`
+- `effect_2911`
+- `effect_2912`
+- `effect_2913`
+- `effect_2914`
+- `effect_2915`
+- `effect_2916`
+- `effect_2917`
+- `effect_2918`
+- `effect_2919`
+- `effect_2920`
+- `effect_2921`
+- `effect_2922`
+- `effect_2923`
+- `effect_2924`
+- `effect_2925`
+- `effect_2926`
+- `effect_2927`
+- `effect_2928`
+- `effect_2929`
+- `effect_2930`
+- `effect_2931`
+- `effect_2932`
+- `effect_2933`
+- `effect_2934`
+- `effect_2935`
+- `effect_2936`
+- `effect_2937`
+- `effect_2938`
+- `effect_2939`
+- `effect_2940`
+- `effect_2941`
+- `effect_2942`
+- `effect_2943`
+- `effect_2944`
+- `effect_2945`
+- `effect_2946`
+- `effect_2947`
+- `effect_2948`
+- `effect_2949`
+- `effect_2950`
+- `effect_2951`
+- `effect_2952`
+- `effect_2953`
+- `effect_2954`
+- `effect_2955`
+- `effect_2956`
+- `effect_2957`
+- `effect_2958`
+- `effect_2959`
+- `effect_2960`
+- `effect_2961`
+- `effect_2962`
+- `effect_2963`
+- `effect_2964`
+- `effect_2965`
+- `effect_2966`
+- `effect_2967`
+- `effect_2968`
+- `effect_2969`
+- `effect_2970`
+- `effect_2971`
+- `effect_2972`
+- `effect_2973`
+- `effect_2974`
+- `effect_2975`
+- `effect_2976`
+- `effect_2977`
+- `effect_2978`
+- `effect_2979`
+- `effect_2980`
+- `effect_2981`
+- `effect_2982`
+- `effect_2983`
+- `effect_2984`
+- `effect_2985`
+- `effect_2986`
+- `effect_2987`
+- `effect_2988`
+- `effect_2989`
+- `effect_2990`
+- `effect_2991`
+- `effect_2992`
+- `effect_2993`
+- `effect_2994`
+- `effect_2995`
+- `effect_2996`
+- `effect_2997`
+- `effect_2998`
+- `effect_2999`
+- `effect_3`
+- `effect_301`
+- `effect_302`
+- `effect_303`
+- `effect_304`
+- `effect_305`
+- `effect_306`
+- `effect_307`
+- `effect_308`
+- `effect_309`
+- `effect_310`
+- `effect_311`
+- `effect_312`
+- `effect_313`
+- `effect_314`
+- `effect_315`
+- `effect_316`
+- `effect_317`
+- `effect_318`
+- `effect_319`
+- `effect_320`
+- `effect_321`
+- `effect_322`
+- `effect_323`
+- `effect_324`
+- `effect_325`
+- `effect_326`
+- `effect_327`
+- `effect_328`
+- `effect_329`
+- `effect_330`
+- `effect_331`
+- `effect_332`
+- `effect_333`
+- `effect_334`
+- `effect_335`
+- `effect_336`
+- `effect_4`
+- `effect_401`
+- `effect_402`
+- `effect_403`
+- `effect_404`
+- `effect_405`
+- `effect_406`
+- `effect_407`
+- `effect_408`
+- `effect_409`
+- `effect_410`
+- `effect_411`
+- `effect_412`
+- `effect_413`
+- `effect_414`
+- `effect_415`
+- `effect_416`
+- `effect_417`
+- `effect_418`
+- `effect_419`
+- `effect_420`
+- `effect_421`
+- `effect_422`
+- `effect_423`
+- `effect_424`
+- `effect_425`
+- `effect_426`
+- `effect_427`
+- `effect_428`
+- `effect_429`
+- `effect_430`
+- `effect_431`
+- `effect_432`
+- `effect_433`
+- `effect_434`
+- `effect_435`
+- `effect_436`
+- `effect_437`
+- `effect_438`
+- `effect_439`
+- `effect_440`
+- `effect_441`
+- `effect_442`
+- `effect_443`
+- `effect_444`
+- `effect_445`
+- `effect_446`
+- `effect_447`
+- `effect_448`
+- `effect_5`
+- `effect_50`
+- `effect_501`
+- `effect_502`
+- `effect_503`
+- `effect_504`
+- `effect_505`
+- `effect_506`
+- `effect_507`
+- `effect_508`
+- `effect_509`
+- `effect_510`
+- `effect_511`
+- `effect_512`
+- `effect_513`
+- `effect_514`
+- `effect_515`
+- `effect_516`
+- `effect_517`
+- `effect_518`
+- `effect_6`
+- `effect_601`
+- `effect_602`
+- `effect_603`
+- `effect_604`
+- `effect_605`
+- `effect_606`
+- `effect_607`
+- `effect_608`
+- `effect_609`
+- `effect_610`
+- `effect_611`
+- `effect_612`
+- `effect_613`
+- `effect_614`
+- `effect_620`
+- `effect_621`
+- `effect_622`
+- `effect_623`
+- `effect_624`
+- `effect_625`
+- `effect_626`
+- `effect_637`
+- `effect_641`
+- `effect_642`
+- `effect_643`
+- `effect_644`
+- `effect_645`
+- `effect_690`
+- `effect_7`
+- `effect_751`
+- `effect_752`
+- `effect_753`
+- `effect_754`
+- `effect_755`
+- `effect_756`
+- `effect_757`
+- `effect_758`
+- `effect_759`
+- `effect_760`
+- `effect_761`
+- `effect_762`
+- `effect_801`
+- `effect_802`
+- `effect_803`
+- `effect_804`
+- `effect_805`
+- `effect_806`
+- `effect_807`
+- `effect_808`
+- `effect_809`
+- `effect_810`
+- `effect_811`
+- `effect_812`
+- `effect_813`
+- `effect_814`
+- `effect_815`
+- `effect_816`
+- `effect_817`
+- `effect_818`
+- `effect_819`
+- `effect_820`
+- `effect_821`
+- `effect_822`
+- `effect_823`
+- `effect_824`
+- `effect_825`
+- `effect_826`
+- `effect_827`
+- `effect_828`
+- `effect_829`
+- `effect_830`
+- `effect_831`
+- `effect_832`
+- `effect_833`
+- `effect_834`
+- `effect_835`
+- `effect_836`
+- `effect_837`
+- `effect_838`
+- `effect_839`
+- `effect_840`
+- `effect_841`
+- `effect_842`
+- `effect_843`
+- `effect_844`
+- `effect_845`
+- `effect_846`
+- `effect_847`
+- `effect_848`
+- `effect_849`
+- `effect_850`
+- `effect_851`
+- `effect_852`
+- `effect_853`
+- `effect_854`
+- `effect_855`
+- `effect_856`
+- `effect_857`
+- `effect_858`
+- `effect_859`
+- `effect_860`
+- `effect_861`
+- `effect_862`
+- `effect_863`
+- `effect_864`
+- `effect_865`
+- `effect_866`
+- `effect_867`
+- `effect_868`
+- `effect_869`
+- `effect_870`
+- `effect_871`
+- `effect_872`
+- `effect_873`
+- `effect_874`
+- `effect_875`
+- `effect_876`
+- `effect_877`
+- `effect_878`
+- `effect_879`
+- `effect_880`
+- `effect_881`
+- `effect_882`
+- `effect_883`
+- `effect_884`
+- `effect_885`
+- `effect_886`
+- `effect_887`
+- `effect_888`
+- `effect_889`
+- `effect_890`
+- `effect_891`
+- `effect_892`
+- `effect_893`
+- `effect_894`
+- `effect_895`
+- `effect_896`
+- `effect_897`
+- `effect_898`
+- `effect_899`
+- `effect_901`
+- `effect_902`
+- `effect_903`
+- `effect_904`
+- `effect_905`
+- `effect_906`
+- `effect_907`
+- `effect_908`
+- `effect_909`
+- `effect_910`
+- `effect_911`
+- `effect_912`
+- `effect_913`
+- `effect_914`
+- `effect_915`
+- `effect_916`
+- `effect_917`
+- `effect_918`
+- `effect_919`
+- `effect_920`
+- `effect_921`
+- `effect_922`
+- `effect_923`
+- `effect_924`
+- `effect_925`
+- `effect_926`
+- `effect_927`
+- `effect_928`
+- `effect_929`
+- `effect_930`
+- `effect_931`
+- `effect_932`
+- `effect_933`
+- `effect_934`
+- `effect_935`
+- `effect_936`
+- `effect_937`
+- `effect_938`
+- `effect_939`
+- `effect_940`
+- `effect_941`
+- `effect_942`
+- `effect_943`
+- `effect_944`
+- `effect_945`
+- `effect_946`
+- `effect_947`
+- `effect_948`
+- `effect_949`
+- `effect_950`
+- `effect_951`
+- `effect_952`
+- `effect_953`
+- `effect_954`
+- `effect_955`
+- `effect_956`
+- `effect_957`
+- `effect_958`
+- `effect_959`
+- `effect_960`
+- `effect_961`
+- `effect_962`
+- `effect_963`
+- `effect_964`
+- `effect_965`
+- `effect_966`
+- `effect_967`
+- `effect_968`
+- `effect_969`
+- `effect_970`
+- `effect_971`
+- `effect_972`
+- `effect_973`
+- `effect_974`
+- `effect_975`
+- `effect_976`
+- `effect_977`
+- `effect_978`
+- `effect_979`
+- `effect_980`
+- `effect_981`
+- `effect_982`
+- `effect_983`
+- `effect_984`
+- `effect_985`
+- `effect_986`
+- `effect_987`
+- `effect_988`
+- `effect_989`
+- `effect_990`
+- `effect_991`
+- `effect_992`
+- `effect_993`
+- `effect_994`
+- `effect_995`
+- `effect_996`
+- `effect_997`
+- `effect_998`
+- `effect_999`
+- `endpoint`
+- `fragment`
+- `gpio-119`
+- `gpio-153`
+- `gpio-154`
+- `gpio-156`
+- `gps_default`
+- `gps_l1_lna`
+- `gps_l5_lna`
+- `hardware_board_version`
+- `i2c0_active`
+- `i2c0_suspend`
+- `lcd_bias_enn0_gpio`
+- `lcd_bias_enn1_gpio`
+- `lcd_bias_enp0_gpio`
+- `lcd_bias_enp1_gpio`
+- `lcm_dsi_te`
+- `lcm_led_en0_gpio`
+- `lcm_led_en1_gpio`
+- `lcm_rst_out0_gpio`
+- `lcm_rst_out1_gpio`
+- `lm3697_i2c`
+- `lra_int_active`
+- `mobileevent`
+- `nfc`
+- `nfc_disable_active`
+- `nfc_disable_suspend`
+- `nfc_int_active`
+- `nfc_int_suspend`
+- `nq`
+- `nt36672`
+- `ocp81373`
+- `ocp81373_flash`
+- `pins_cmd5_dat`
+- `pins_cmd6_dat`
+- `pins_cmd7_dat`
+- `ps_disable`
+- `ps_enable`
+- `qcom,pm8008-chip`
+- `qcom,pm8008-chip-en`
+- `qcom,pm8008-l1`
+- `qcom,pm8008-l2`
+- `qcom,pm8008-l3`
+- `qcom,pm8008-l4`
+- `qcom,pm8008-l5`
+- `qcom,pm8008-l6`
+- `qcom,pm8008-l7`
+- `qcom,pm8008-regulator`
+- `sc8510`
+- `sec-nfc`
+- `seninf_csi_port_0`
+- `seninf_csi_port_1`
+- `seninf_csi_port_2`
+- `sensor0`
+- `sensor1`
+- `sensor2`
+- `single_charger_board`
+- `sn100_clk_spi`
+- `sn100_cs_spi`
+- `sn100_miso_spi`
+- `sn100_mosi_spi`
+- `speaker_amp`
+- `state_clk_pullhigh`
+- `state_clk_pulllow`
+- `state_clk_spi`
+- `state_cs_pullhigh`
+- `state_cs_pulllow`
+- `state_cs_spi`
+- `state_irq`
+- `state_miso_pullhigh`
+- `state_miso_pulllow`
+- `state_miso_spi`
+- `state_mosi_pullhigh`
+- `state_mosi_pulllow`
+- `state_mosi_spi`
+- `state_reset_high`
+- `state_reset_low`
+- `tp_int_active`
+- `tp_int_pre_active`
+- `tp_int_sleep`
+- `tp_module1`
+- `tp_spi_clk_active`
+- `tp_spi_clk_pre_active`
+- `tp_spi_clk_sleep`
+- `tp_spi_cs_active`
+- `tp_spi_cs_pre_active`
+- `tp_spi_cs_sleep`
+- `tp_spi_miso_active`
+- `tp_spi_miso_pre_active`
+- `tp_spi_miso_sleep`
+- `tp_spi_mosi_active`
+- `tp_spi_mosi_pre_active`
+- `tp_spi_mosi_sleep`
+- `vfcs_fchg`
+- `vfcs_pi`
+- `vib_scene_aw8697`
+- `vibrator`
+- `vivo-audio-ktv`
+- `vivo-soc-codec`
+- `vivo_bkg_en_high`
+- `vivo_bkg_en_low`
+- `vivo_panel_power_off`
+- `vivo_panel_power_on`
+- `vivo_panel_reset`
+- `vivo_panel_shutdown`
+- `vivo_panel_shutdown_by_tp`
+- `vivo_panel_vddr_off`
+- `vivo_panel_vddr_on`
+- `vivo_scale_12ma`
+- `vivo_scale_8ma`
+- `vow_clk_miso_off`
+- `vow_clk_miso_on`
+- `vow_dat_miso_off`
+- `vow_dat_miso_on`
+- `vts_device`
+
+## 仅 xaga 有（Z8 不需要，可整段删掉）
+
+- `APUMDLA` — `mediatek/mt6893.dtsi`
+- `APUVPU` — `mediatek/mt6853.dtsi`
+- `BASE` — `mediatek/rt5133.dtsi`
+- `EEMG_DET_GPU` — `mediatek/mt6853.dtsi`
+- `EEMG_DET_GPU_HI` — `mediatek/mt6853.dtsi`
+- `accdet` — `mediatek/mt6359p.dtsi`
+- `adsppll` — `mediatek/mt6853.dtsi`
+- `aes_top0` — `mediatek/mt6895.dts`
+- `aie` — `mediatek/mt6853.dtsi`
+- `aliases` — `mediatek/mt6853.dtsi`
+- `amms_control` — `mediatek/mt6853.dtsi`
+- `ap_ccif0` — `mediatek/mt6879.dts`
+- `ap_ccif1` — `mediatek/mt6879.dts`
+- `ap_ccif2` — `mediatek/mt6895.dts`
+- `ap_ccif3` — `mediatek/mt6895.dts`
+- `ap_ccif4` — `mediatek/mt6895.dts`
+- `ap_ccif5` — `mediatek/mt6895.dts`
+- `apcldmain` — `mediatek/mt6895.dts`
+- `apcldmain_ao` — `mediatek/mt6895.dts`
+- `apcldmamisc` — `mediatek/mt6895.dts`
+- `apcldmamisc_ao` — `mediatek/mt6895.dts`
+- `apcldmaout` — `mediatek/mt6895.dts`
+- `apcldmaout_ao` — `mediatek/mt6895.dts`
+- `apdma` — `mediatek/mt6895.dts`
+- `apirq` — `mediatek/mt6983.dts`
+- `apmixed` — `mediatek/mt6983.dts`
+- `apu` — `mediatek/mt6853.dtsi`
+- `apu1` — `mediatek/mt6879.dts`
+- `apu2` — `mediatek/mt6879.dts`
+- `apu3` — `mediatek/mt6983.dts`
+- `apu4` — `mediatek/mt6983.dts`
+- `apu_ctrl` — `mediatek/mt6879.dts`
+- `apu_edma` — `mediatek/mt6879.dts`
+- `apu_mdw_rpmsg` — `mediatek/mt6879.dts`
+- `apu_mnoc` — `mediatek/mt6879.dts`
+- `apu_reviser` — `mediatek/mt6879.dts`
+- `apu_top_rpmsg` — `mediatek/mt6879.dts`
+- `apupll` — `mediatek/mt6873.dtsi`
+- `apusys_devapc` — `mediatek/mt6853.dtsi`
+- `apusys_reviser` — `mediatek/mt6853.dtsi`
+- `apxgpt` — `mediatek/mt6983.dts`
+- `armpll_b` — `mediatek/mt6879.dts`
+- `armpll_bl` — `mediatek/mt6879.dts`
+- `armpll_bl0` — `mediatek/mt6853.dtsi`
+- `armpll_bl1` — `mediatek/mt6853.dtsi`
+- `armpll_bl2` — `mediatek/mt6853.dtsi`
+- `armpll_bl3` — `mediatek/mt6873.dtsi`
+- `armpll_ll` — `mediatek/mt6853.dtsi`
+- `atf_logger` — `mediatek/mt6853.dtsi`
+- `audio_sram` — `mediatek/mt6853.dtsi`
+- `basic_charge` — `mediatek/plato-mt6895.dtsi`
+- `bat-info0` — `mediatek/mt6873.dts`
+- `bat_temp` — `mediatek/mt6359p.dtsi`
+- `batadc` — `mediatek/mt6359p.dtsi`
+- `bpi_bsi_slv0` — `mediatek/mt6895.dts`
+- `bpi_bsi_slv1` — `mediatek/mt6895.dts`
+- `bpi_bsi_slv2` — `mediatek/mt6895.dts`
+- `bq27z561` — `mediatek/plato-mt6895.dtsi`
+- `bring-up` — `mediatek/mt6853-clkitg.dtsi`
+- `bring-up-pd-adsp_dormant` — `mediatek/mt6853-clkitg.dtsi`
+- `bring-up-pd-audio` — `mediatek/mt6853-clkitg.dtsi`
+- `bring-up-pd-cam` — `mediatek/mt6853-clkitg.dtsi`
+- `bring-up-pd-cam_rawa` — `mediatek/mt6853-clkitg.dtsi`
+- `bring-up-pd-cam_rawb` — `mediatek/mt6853-clkitg.dtsi`
+- `bring-up-pd-conn` — `mediatek/mt6853-clkitg.dtsi`
+- `bring-up-pd-disp` — `mediatek/mt6853-clkitg.dtsi`
+- `bring-up-pd-ipe` — `mediatek/mt6853-clkitg.dtsi`
+- `bring-up-pd-isp` — `mediatek/mt6853-clkitg.dtsi`
+- `bring-up-pd-isp2` — `mediatek/mt6853-clkitg.dtsi`
+- `bring-up-pd-md` — `mediatek/mt6853-clkitg.dtsi`
+- `bring-up-pd-mfg0` — `mediatek/mt6853-clkitg.dtsi`
+- `bring-up-pd-mfg1` — `mediatek/mt6853-clkitg.dtsi`
+- `bring-up-pd-mfg2` — `mediatek/mt6853-clkitg.dtsi`
+- `bring-up-pd-mfg3` — `mediatek/mt6853-clkitg.dtsi`
+- `bring-up-pd-mfg5` — `mediatek/mt6853-clkitg.dtsi`
+- `bring-up-pd-vdec` — `mediatek/mt6853-clkitg.dtsi`
+- `bring-up-pd-venc` — `mediatek/mt6853-clkitg.dtsi`
+- `btif` — `mediatek/mt6853.dtsi`
+- `buck2` — `mediatek/mt6873.dts`
+- `bus_dbg` — `mediatek/mt6895.dts`
+- `bus_parity` — `mediatek/mt6895.dts`
+- `bus_tracer` — `mediatek/mt6879.dts`
+- `cache-parity` — `mediatek/mt6895.dts`
+- `cache_parity` — `mediatek/mt6853.dtsi`
+- `cam1` — `mediatek/mt6873.dtsi`
+- `cam1_inner_legacy` — `mediatek/mt6853.dtsi`
+- `cam1_legacy` — `mediatek/mt6853.dtsi`
+- `cam2` — `mediatek/mt6873.dtsi`
+- `cam2_inner_legacy` — `mediatek/mt6853.dtsi`
+- `cam2_legacy` — `mediatek/mt6853.dtsi`
+- `cam3` — `mediatek/mt6873.dtsi`
+- `cam3_inner_legacy` — `mediatek/mt6853.dtsi`
+- `cam3_legacy` — `mediatek/mt6853.dtsi`
+- `cam_mem` — `mediatek/mt6853.dtsi`
+- `cam_qos_legacy` — `mediatek/mt6853.dtsi`
+- `cam_raw_a` — `mediatek/mt6879.dts`
+- `cam_raw_b` — `mediatek/mt6879.dts`
+- `cam_raw_c` — `mediatek/mt6895.dts`
+- `cam_smi_subcom` — `mediatek/mt6873.dtsi`
+- `cam_smi_subcom1` — `mediatek/mt6893.dtsi`
+- `cam_smi_subcom2` — `mediatek/mt6893.dtsi`
+- `cam_yuv_a` — `mediatek/mt6879.dts`
+- `cam_yuv_b` — `mediatek/mt6879.dts`
+- `cam_yuv_c` — `mediatek/mt6895.dts`
+- `camera_af_main_three` — `mediatek/cust_mt6895_camera_v4l2.dtsi`
+- `camera_af_main_two` — `mediatek/cust_mt6895_camera_v4l2.dtsi`
+- `camera_camsys_ccu` — `mediatek/mt6879.dts`
+- `camera_fsync_ccu` — `mediatek/mt6879.dts`
+- `camera_imgsys_ccu` — `mediatek/mt6879.dts`
+- `camisp_l13` — `mediatek/mt6879.dts`
+- `camisp_l14` — `mediatek/mt6879.dts`
+- `camisp_l25` — `mediatek/mt6879.dts`
+- `camisp_l26` — `mediatek/mt6879.dts`
+- `camsv1` — `mediatek/mt6879.dts`
+- `camsv10` — `mediatek/mt6879.dts`
+- `camsv11` — `mediatek/mt6879.dts`
+- `camsv12` — `mediatek/mt6879.dts`
+- `camsv13` — `mediatek/mt6879.dts`
+- `camsv14` — `mediatek/mt6879.dts`
+- `camsv15` — `mediatek/mt6879.dts`
+- `camsv16` — `mediatek/mt6879.dts`
+- `camsv1_legacy` — `mediatek/mt6873.dtsi`
+- `camsv2` — `mediatek/mt6879.dts`
+- `camsv2_legacy` — `mediatek/mt6873.dtsi`
+- `camsv3` — `mediatek/mt6879.dts`
+- `camsv3_legacy` — `mediatek/mt6853.dtsi`
+- `camsv4` — `mediatek/mt6879.dts`
+- `camsv4_legacy` — `mediatek/mt6853.dtsi`
+- `camsv5` — `mediatek/mt6879.dts`
+- `camsv5_legacy` — `mediatek/mt6853.dtsi`
+- `camsv6` — `mediatek/mt6879.dts`
+- `camsv6_legacy` — `mediatek/mt6853.dtsi`
+- `camsv7` — `mediatek/mt6879.dts`
+- `camsv7_legacy` — `mediatek/mt6853.dtsi`
+- `camsv8` — `mediatek/mt6879.dts`
+- `camsv8_legacy` — `mediatek/mt6853.dtsi`
+- `camsv9` — `mediatek/mt6879.dts`
+- `camsys` — `mediatek/mt6853.dtsi`
+- `cci` — `mediatek/mt6853.dtsi`
+- `cci1` — `mediatek/mt6873.dtsi`
+- `cci2` — `mediatek/mt6873.dtsi`
+- `ccipll` — `mediatek/mt6853.dtsi`
+- `chip_list` — `mediatek/plato-mt6895.dtsi`
+- `chip_temp` — `mediatek/mt6359p.dtsi`
+- `chosen` — `mediatek/mt6873-64-gki.dts`
+- `cirrus,gpio-config2` — `mediatek/plato-mt6895.dtsi`
+- `clocks` — `mediatek/mt6853.dtsi`
+- `cluster0` — `mediatek/mt6853.dtsi`
+- `cluster1` — `mediatek/mt6853.dtsi`
+- `cluster2` — `mediatek/mt6893.dtsi`
+- `cmdq-test` — `mediatek/mt6853.dtsi`
+- `constraint-list` — `mediatek/mt6853.dtsi`
+- `consys` — `mediatek/mt6853.dtsi`
+- `cooling-maps` — `mediatek/mt6853.dts`
+- `core0` — `mediatek/mt6853.dtsi`
+- `core1` — `mediatek/mt6853.dtsi`
+- `core2` — `mediatek/mt6853.dtsi`
+- `core3` — `mediatek/mt6853.dtsi`
+- `core4` — `mediatek/mt6853.dtsi`
+- `core5` — `mediatek/mt6853.dtsi`
+- `cpu-map` — `mediatek/mt6853.dtsi`
+- `cpu_big1` — `mediatek/mt6853.dtsi`
+- `cpu_big2` — `mediatek/mt6853.dtsi`
+- `cpu_big3` — `mediatek/mt6873.dtsi`
+- `cpu_big4` — `mediatek/mt6873.dtsi`
+- `cpu_big5` — `mediatek/mt6895.dts`
+- `cpu_big6` — `mediatek/mt6895.dts`
+- `cpu_bigbig` — `mediatek/mt6893.dtsi`
+- `cpu_bigbig1` — `mediatek/mt6895.dts`
+- `cpu_bigbig2` — `mediatek/mt6895.dts`
+- `cpu_little1` — `mediatek/mt6853.dtsi`
+- `cpu_little2` — `mediatek/mt6853.dtsi`
+- `cpu_little3` — `mediatek/mt6853.dtsi`
+- `cpu_little4` — `mediatek/mt6879.dts`
+- `cpus` — `mediatek/mt6853.dtsi`
+- `dbg` — `mediatek/mt6879.dts`
+- `dbg_cti` — `mediatek/mt6895.dts`
+- `dbg_dem` — `mediatek/mt6895.dts`
+- `dbg_etr` — `mediatek/mt6895.dts`
+- `dbg_mdsys1` — `mediatek/mt6895.dts`
+- `dbg_tracker2` — `mediatek/mt6895.dts`
+- `dcxo_temp` — `mediatek/mt6359p.dtsi`
+- `dcxo_volt` — `mediatek/mt6359p.dtsi`
+- `devapc` — `mediatek/mt6879.dts`
+- `devapc_ao_infra_peri` — `mediatek/mt6895.dts`
+- `devapc_ao_md` — `mediatek/mt6895.dts`
+- `devapc_ao_mm` — `mediatek/mt6895.dts`
+- `devapc_mpu_ao` — `mediatek/mt6895.dts`
+- `device_mpu_acp` — `mediatek/mt6853.dtsi`
+- `device_mpu_low` — `mediatek/mt6853.dtsi`
+- `dfd` — `mediatek/mt6895.dts`
+- `dfp_d` — `mediatek/mt6853.dts`
+- `dip_a0` — `mediatek/mt6853.dtsi`
+- `dip_a1` — `mediatek/mt6853.dtsi`
+- `dip_a10` — `mediatek/mt6893.dtsi`
+- `dip_a11` — `mediatek/mt6893.dtsi`
+- `dip_a2` — `mediatek/mt6853.dtsi`
+- `dip_a3` — `mediatek/mt6853.dtsi`
+- `dip_a4` — `mediatek/mt6853.dtsi`
+- `dip_a5` — `mediatek/mt6853.dtsi`
+- …（其余 603 个省略）
