@@ -55,3 +55,55 @@ jobs:
             driver-map.md
             xaga.tree
           retention-days: 30
+
+  upstream:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 取两组文件清单
+        run: |
+          set -e
+          git clone -q --filter=blob:none --no-checkout --depth 1 --branch v7.3             https://github.com/torvalds/linux linux-upstream
+          git -C linux-upstream ls-tree -r HEAD > linux.tree
+          git clone -q --filter=blob:none --no-checkout --depth 1 -b android18-7.3             https://github.com/xaga-android18-7-3-devs/android_kernel_xiaomi_mt6895-android18-7.3 xaga
+          git -C xaga ls-tree -r HEAD > xaga.tree
+          echo "上游 7.3 文件数: $(wc -l < linux.tree)"
+          echo "xaga 文件数:    $(wc -l < xaga.tree)"
+
+      - name: 三方对比（上游 7.3 vs xaga 7.3）
+        run: |
+          set -e
+          awk -F'	' '{print $2}' linux.tree | sort > linux.paths
+          awk -F'	' '{print $2}' xaga.tree | sort > xaga.paths
+          comm -12 linux.paths xaga.paths > common.paths
+          comm -13 linux.paths xaga.paths > xaga-only.paths
+          comm -23 linux.paths xaga.paths > linux-only.paths
+          {
+            echo "# 上游 Linux 7.3 vs xaga android18-7.3"
+            echo
+            echo "| 类别 | 数量 |"
+            echo "|---|---:|"
+            echo "| 两边都有 | $(wc -l < common.paths) |"
+            echo "| 仅 xaga（vendor/板级新增） | $(wc -l < xaga-only.paths) |"
+            echo "| 仅上游（被裁掉） | $(wc -l < linux-only.paths) |"
+            echo
+            echo "## 仅 xaga 有的，按顶层目录分布（前 25）"
+            echo '```'
+            cut -d/ -f1-2 xaga-only.paths | sort | uniq -c | sort -rn | head -25
+            echo '```'
+            echo
+            echo "## 仅上游有的，按顶层目录分布（前 15）"
+            echo '```'
+            cut -d/ -f1-2 linux-only.paths | sort | uniq -c | sort -rn | head -15
+            echo '```'
+          } > upstream-diff.md
+          cat upstream-diff.md
+
+      - name: 上传
+        uses: actions/upload-artifact@v4
+        with:
+          name: upstream-diff
+          path: upstream-diff.md
+          retention-days: 30
