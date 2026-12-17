@@ -1,0 +1,57 @@
+name: driver-map
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "tools/map_drivers.py"
+      - ".github/workflows/map.yml"
+      - "docs/module-inventory.txt"
+
+permissions:
+  contents: read
+
+jobs:
+  map:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 取 xaga 7.3 树的文件清单（blobless）
+        run: |
+          set -e
+          git clone -q --filter=blob:none --no-checkout --depth 1 \
+            -b android18-7.3 \
+            https://github.com/xaga-android18-7-3-devs/android_kernel_xiaomi_mt6895-android18-7.3 \
+            xaga
+          git -C xaga ls-tree -r HEAD > xaga.tree
+          echo "xaga 文件数: $(wc -l < xaga.tree)"
+          head -3 xaga.tree
+
+      - name: 平台层目录速览
+        run: |
+          echo "=== xaga: drivers/misc ==="
+          awk -F'\t' '{print $2}' xaga.tree | grep '^drivers/misc/' | cut -d/ -f3 | sort -u | head -20
+          echo "=== xaga: drivers/gpu ==="
+          awk -F'\t' '{print $2}' xaga.tree | grep '^drivers/gpu/' | cut -d/ -f3 | sort -u | head -20
+          echo "=== xaga: dts/vendor ==="
+          awk -F'\t' '{print $2}' xaga.tree | grep '^arch/arm64/boot/dts/vendor/' | cut -d/ -f6 | sort -u | head -20
+          echo "=== xaga: build.config ==="
+          awk -F'\t' '{print $2}' xaga.tree | grep -E '^build\.config' | head -20
+
+      - name: 生成模块 -> 源码映射
+        run: |
+          set -e
+          python3 tools/map_drivers.py docs/module-inventory.txt xaga.tree driver-map.md
+          head -30 driver-map.md
+
+      - name: 上传报告
+        uses: actions/upload-artifact@v4
+        with:
+          name: driver-map
+          path: |
+            driver-map.md
+            xaga.tree
+          retention-days: 30

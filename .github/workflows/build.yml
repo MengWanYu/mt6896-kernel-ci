@@ -4,9 +4,9 @@ on:
   workflow_dispatch:
     inputs:
       target:
-        description: "构建目标：ack = Google ACK 原树；vivo = vivo 发布的 tarball"
+        description: "构建目标：ack = Google ACK 原树；vivo = vivo 发布的 tarball；xaga = MT6895 社区 7.3 树"
         type: choice
-        options: [ack, vivo]
+        options: [ack, vivo, xaga]
         default: ack
       ref:
         description: "ACK tag/分支（target=ack 时生效）"
@@ -85,6 +85,15 @@ jobs:
             gh release download vivo-source --repo "$GITHUB_REPOSITORY" \
               --pattern "android_*.tar.gz" --dir . --clobber
             tar -xzf android_*.tar.gz -C src
+          elif [ "$TARGET" = "xaga" ]; then
+            echo "== 克隆 xaga 7.3 社区树 =="
+            mkdir -p ackrepo && cd ackrepo
+            git init -q .
+            git remote add origin https://github.com/xaga-android18-7-3-devs/android_kernel_xiaomi_mt6895-android18-7.3
+            git fetch -q --depth 1 origin android18-7.3
+            git checkout -q FETCH_HEAD
+            cd ..
+            rsync -a --exclude .git ackrepo/ src/
           else
             echo "== 浅克隆 ACK: $ACK_REF =="
             mkdir -p ackrepo && cd ackrepo
