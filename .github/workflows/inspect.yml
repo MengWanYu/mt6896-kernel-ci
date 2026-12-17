@@ -1,0 +1,74 @@
+name: inspect-dlkm
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/inspect.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  erofs:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 安装 erofs-utils
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq erofs-utils file kmod
+          fsck.erofs --version 2>&1 | head -2 || true
+
+      - name: 取 vendor_dlkm.img
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          gh release download z8-images --repo "$GITHUB_REPOSITORY" \
+            --pattern "vendor_dlkm.img" --dir . --clobber
+          ls -l vendor_dlkm.img
+          file vendor_dlkm.img || true
+
+      - name: 解 EROFS
+        run: |
+          set -e
+          mkdir -p dlkm
+          # fsck.erofs 在 -E 模式下可提取全部文件
+          fsck.erofs --extract=dlkm vendor_dlkm.img 2>&1 | tail -20 || \
+          fsck.erofs -x dlkm vendor_dlkm.img 2>&1 | tail -20 || true
+          echo "=== 提取结果 ==="
+          find dlkm -name "*.ko" | wc -l
+          du -sh dlkm || true
+
+      - name: 模块清单 + vermagic
+        run: |
+          set -e
+          OUT=module-inventory.txt
+          : > "$OUT"
+          count=$(find dlkm -name "*.ko" | wc -l)
+          echo "# vendor_dlkm modules: $count" >> "$OUT"
+          find dlkm -name "*.ko" | sort | while read -r ko; do
+            vm=$(modinfo -F vermagic "$ko" 2>/dev/null || strings "$ko" | grep -m1 vermagic | sed 's/vermagic=//')
+            size=$(stat -c%s "$ko")
+            printf "%-60s %10s  %s\n" "${ko#dlkm/}" "$size" "$vm" >> "$OUT"
+          done
+          head -30 "$OUT"
+          echo "..."
+          echo "总行数: $(wc -l < "$OUT")"
+
+      - name: 内核版本一致性检查
+        run: |
+          echo "=== 所有 distintas vermagic ==="
+          awk 'NR>1 {for(i=3;i<=NF;i++) printf $i" "; print ""}' module-inventory.txt | sort | uniq -c | sort -rn | head -10
+
+      - name: 上传清单
+        uses: actions/upload-artifact@v4
+        with:
+          name: module-inventory
+          path: module-inventory.txt
+          if-no-files-found: error
+          retention-days: 30
