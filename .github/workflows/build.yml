@@ -19,10 +19,18 @@ on:
     paths:
       - ".github/workflows/**"
       - "scripts/**"
-      - "README.md"
 
 permissions:
   contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  TARGET: ${{ inputs.target || 'ack' }}
+  ACK_REF: ${{ inputs.ref || 'android12-5.10.245_r00' }}
+  DEFCONFIG: ${{ inputs.defconfig || 'gki_defconfig' }}
 
 jobs:
   build:
@@ -36,7 +44,6 @@ jobs:
           sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android /usr/local/share/boost \
                       "$AGENT_TOOLSDIRECTORY" /usr/share/swift /usr/lib/jvm || true
           sudo apt-get clean
-          docker image prune -af || true
           df -h /
 
       - name: 安装依赖
@@ -74,63 +81,54 @@ jobs:
         run: |
           set -e
           mkdir -p src
-          if [ "${{ inputs.target }}" = "vivo" ]; then
+          if [ "$TARGET" = "vivo" ]; then
             echo "== 下载 vivo 发布的源码（release asset）=="
-            gh release download vivo-source --repo "${{ github.repository }}" \
+            gh release download vivo-source --repo "$GITHUB_REPOSITORY" \
               --pattern "android_*.tar.gz" --dir . --clobber
             tar -xzf android_*.tar.gz -C src
           else
-            echo "== 稀疏克隆 ACK: ${{ inputs.ref }} =="
-            mkdir -p ackrepo
-            cd ackrepo
+            echo "== 浅克隆 ACK: $ACK_REF =="
+            mkdir -p ackrepo && cd ackrepo
             git init -q .
             git remote add origin https://android.googlesource.com/kernel/common
-            git config core.sparseCheckout false
-            git fetch -q --depth 1 origin "refs/tags/${{ inputs.ref }}:refs/tags/build"
-            git checkout -q build
+            git fetch -q --depth 1 origin "refs/tags/${ACK_REF}:refs/tags/${ACK_REF}" || \
+              git fetch -q --depth 1 origin "$ACK_REF"
+            git checkout -q "$ACK_REF"
             cd ..
             rsync -a --exclude .git ackrepo/ src/
           fi
           echo "== 源码概况 =="
-          head -5 src/Makefile
+          head -3 src/Makefile
           du -sh src
           find src -type f | wc -l
 
       - name: 配置
         run: |
           set -e
-          make -C src O="$PWD/out" ARCH=arm64 \
-            CC="$CLANG_BIN/clang" LD="$CLANG_BIN/ld.lld" \
-            AR="$CLANG_BIN/llvm-ar" NM="$CLANG_BIN/llvm-nm" \
-            OBJCOPY="$CLANG_BIN/llvm-objcopy" OBJDUMP="$CLANG_BIN/llvm-objdump" \
-            STRIP="$CLANG_BIN/llvm-strip" READELF="$CLANG_BIN/llvm-readelf" \
-            CLANG_TRIPLE=aarch64-linux-gnu- CROSS_COMPILE=aarch64-linux-gnu- \
-            LLVM_IAS=1 HOSTCC="$CLANG_BIN/clang" HOSTCXX="$CLANG_BIN/clang++" \
-            "${{ inputs.defconfig }}"
+          COMMON="ARCH=arm64 CC=$CLANG_BIN/clang LD=$CLANG_BIN/ld.lld AR=$CLANG_BIN/llvm-ar \
+          NM=$CLANG_BIN/llvm-nm OBJCOPY=$CLANG_BIN/llvm-objcopy OBJDUMP=$CLANG_BIN/llvm-objdump \
+          STRIP=$CLANG_BIN/llvm-strip READELF=$CLANG_BIN/llvm-readelf \
+          CLANG_TRIPLE=aarch64-linux-gnu- CROSS_COMPILE=aarch64-linux-gnu- LLVM_IAS=1 \
+          HOSTCC=$CLANG_BIN/clang HOSTCXX=$CLANG_BIN/clang++"
+          echo "COMMON=$COMMON" >> "$GITHUB_ENV"
+          make -C src O="$PWD/out" $COMMON "$DEFCONFIG"
 
       - name: 编译
         run: |
           set -e
-          make -C src O="$PWD/out" ARCH=arm64 -j"$(nproc)" \
-            CC="$CLANG_BIN/clang" LD="$CLANG_BIN/ld.lld" \
-            AR="$CLANG_BIN/llvm-ar" NM="$CLANG_BIN/llvm-nm" \
-            OBJCOPY="$CLANG_BIN/llvm-objcopy" OBJDUMP="$CLANG_BIN/llvm-objdump" \
-            STRIP="$CLANG_BIN/llvm-strip" READELF="$CLANG_BIN/llvm-readelf" \
-            CLANG_TRIPLE=aarch64-linux-gnu- CROSS_COMPILE=aarch64-linux-gnu- \
-            LLVM_IAS=1 HOSTCC="$CLANG_BIN/clang" HOSTCXX="$CLANG_BIN/clang++" \
-            Image.gz
+          make -C src O="$PWD/out" -j"$(nproc)" $COMMON Image.gz
 
       - name: 汇总
         run: |
           ls -la out/arch/arm64/boot/ || true
-          echo "--- 版本 ---"
+          echo "--- kernel release ---"
           cat out/include/config/kernel.release 2>/dev/null || true
           df -h /
 
       - name: 上传产物
         uses: actions/upload-artifact@v4
         with:
-          name: kernel-${{ inputs.target }}-${{ inputs.defconfig }}
+          name: kernel-${{ env.TARGET }}-${{ env.DEFCONFIG }}
           path: |
             out/arch/arm64/boot/Image.gz
             out/arch/arm64/boot/Image
