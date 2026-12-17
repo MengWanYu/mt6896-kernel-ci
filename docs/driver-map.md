@@ -1,0 +1,505 @@
+# vivo 模块 -> xaga 7.3 源码映射
+
+- vivo 模块总数：**490**
+- 在 xaga 树里直接命中同名源文件：**190**
+- 模糊命中：**284**
+- 完全找不到：**16**
+
+## 直接命中（平台层可直接复用）
+
+- `ak7314.ko` -> `drivers/misc/mediatek/lens/vcm/v4l2/ak7314/ak7314.c`
+- `ak7314.ko` -> `drivers/misc/mediatek/lens/vcm/v4l2/ak7314/ak7314.c`
+- `ak7375c.ko` -> `drivers/misc/mediatek/lens/vcm/v4l2/ak7375c/ak7375c.c`
+- `ak7375c.ko` -> `drivers/misc/mediatek/lens/vcm/v4l2/ak7375c/ak7375c.c`
+- `ak7377a.ko` -> `drivers/misc/mediatek/lens/vcm/v4l2/ak7377a/ak7377a.c`
+- `ak7377a.ko` -> `drivers/misc/mediatek/lens/vcm/v4l2/ak7377a/ak7377a.c`
+- `apu_top.ko` -> `drivers/misc/mediatek/apusys/power/3.0/inc/apu_top.h`
+- `apu_top.ko` -> `drivers/misc/mediatek/apusys/power/3.0/inc/apu_top.h`
+- `arm_dsu_pmu.ko` -> `arch/arm64/include/asm/arm_dsu_pmu.h`, `drivers/perf/arm_dsu_pmu.c`
+- `arm_dsu_pmu.ko` -> `arch/arm64/include/asm/arm_dsu_pmu.h`, `drivers/perf/arm_dsu_pmu.c`
+- `asix.ko` -> `drivers/net/usb/asix.h`
+- `asix.ko` -> `drivers/net/usb/asix.h`
+- `audio_ipi.ko` -> `drivers/misc/mediatek/audio_ipi/common/audio_ipi.c`
+- `audio_ipi.ko` -> `drivers/misc/mediatek/audio_ipi/common/audio_ipi.c`
+- `ax88179_178a.ko` -> `drivers/net/usb/ax88179_178a.c`
+- `ax88179_178a.ko` -> `drivers/net/usb/ax88179_178a.c`
+- `backlight_cooling.ko` -> `drivers/thermal/mediatek/backlight_cooling.c`, `drivers/thermal/mediatek/backlight_cooling.h`
+- `backlight_cooling.ko` -> `drivers/thermal/mediatek/backlight_cooling.c`, `drivers/thermal/mediatek/backlight_cooling.h`
+- `board_temp.ko` -> `drivers/thermal/mediatek/board_temp.c`
+- `board_temp.ko` -> `drivers/thermal/mediatek/board_temp.c`
+- `bu64253gwz.ko` -> `drivers/misc/mediatek/lens/vcm/v4l2/bu64253gwz/bu64253gwz.c`
+- `bu64253gwz.ko` -> `drivers/misc/mediatek/lens/vcm/v4l2/bu64253gwz/bu64253gwz.c`
+- `ccci_auxadc.ko` -> `drivers/misc/mediatek/eccci/ccci_auxadc.c`, `drivers/misc/mediatek/eccci/ccci_auxadc.h`
+- `ccci_auxadc.ko` -> `drivers/misc/mediatek/eccci/ccci_auxadc.c`, `drivers/misc/mediatek/eccci/ccci_auxadc.h`
+- `ccci_fsm_scp.ko` -> `drivers/misc/mediatek/eccci/fsm/ccci_fsm_scp.c`
+- `ccci_fsm_scp.ko` -> `drivers/misc/mediatek/eccci/fsm/ccci_fsm_scp.c`
+- `ccci_md_clk.ko` -> `drivers/misc/mediatek/eccci/ccci_md_clk.c`
+- `ccci_md_clk.ko` -> `drivers/misc/mediatek/eccci/ccci_md_clk.c`
+- `ccci_rtc.ko` -> `drivers/misc/mediatek/eccci/ccci_rtc.c`, `drivers/misc/mediatek/eccci/inc/ccci_rtc.h`
+- `ccci_rtc.ko` -> `drivers/misc/mediatek/eccci/ccci_rtc.c`, `drivers/misc/mediatek/eccci/inc/ccci_rtc.h`
+- `ccmni.ko` -> `drivers/misc/mediatek/ccmni/ccmni.c`, `drivers/misc/mediatek/ccmni/ccmni.h`
+- `ccmni.ko` -> `drivers/misc/mediatek/ccmni/ccmni.c`, `drivers/misc/mediatek/ccmni/ccmni.h`
+- `charger_cooling.ko` -> `drivers/thermal/mediatek/charger_cooling.c`, `drivers/thermal/mediatek/charger_cooling.h`
+- `charger_cooling.ko` -> `drivers/thermal/mediatek/charger_cooling.c`, `drivers/thermal/mediatek/charger_cooling.h`
+- `clk-disable-unused.ko` -> `drivers/clk/mediatek/clk-disable-unused.c`
+- `clk-disable-unused.ko` -> `drivers/clk/mediatek/clk-disable-unused.c`
+- `cmdq-test.ko` -> `drivers/misc/mediatek/cmdq/mailbox/cmdq-test.c`
+- `cmdq-test.ko` -> `drivers/misc/mediatek/cmdq/mailbox/cmdq-test.c`
+- `connfem.ko` -> `drivers/misc/mediatek/connectivity/connfem/include/connfem.h`
+- `connfem.ko` -> `drivers/misc/mediatek/connectivity/connfem/include/connfem.h`
+- `conninfra.ko` -> `drivers/misc/mediatek/connectivity/conninfra/include/conninfra.h`, `drivers/misc/mediatek/connectivity/conninfra/src/conninfra.c`
+- `conninfra.ko` -> `drivers/misc/mediatek/connectivity/conninfra/include/conninfra.h`, `drivers/misc/mediatek/connectivity/conninfra/src/conninfra.c`
+- `cpuqos_v3.ko` -> `drivers/misc/mediatek/cache-auditor/cpuqos_v3/cpuqos_v3.h`
+- `cpuqos_v3.ko` -> `drivers/misc/mediatek/cache-auditor/cpuqos_v3/cpuqos_v3.h`
+- `dw9800v.ko` -> `drivers/misc/mediatek/lens/vcm/v4l2/dw9800v/dw9800v.c`
+- `dw9800v.ko` -> `drivers/misc/mediatek/lens/vcm/v4l2/dw9800v/dw9800v.c`
+- `dw9800w.ko` -> `drivers/misc/mediatek/lens/vcm/v4l2/dw9800w/dw9800w.c`
+- `dw9800w.ko` -> `drivers/misc/mediatek/lens/vcm/v4l2/dw9800w/dw9800w.c`
+- `emi-mpu-hook-v1.ko` -> `drivers/memory/mediatek/emi-mpu-hook-v1.c`
+- `emi-mpu-hook-v1.ko` -> `drivers/memory/mediatek/emi-mpu-hook-v1.c`
+- `fan53870.ko` -> `drivers/regulator/fan53870.c`
+- `fan53870.ko` -> `drivers/regulator/fan53870.c`
+- `flashlight.ko` -> `drivers/misc/mediatek/flashlight/flashlight.h`
+- `flashlight.ko` -> `drivers/misc/mediatek/flashlight/flashlight.h`
+- `ged.ko` -> `drivers/gpu/mediatek/ged/include/ged.h`, `drivers/gpu/mediatek/ged/src/ged.c`
+- `ged.ko` -> `drivers/gpu/mediatek/ged/include/ged.h`, `drivers/gpu/mediatek/ged/src/ged.c`
+- `gps_pwr.ko` -> `drivers/misc/mediatek/connectivity/gps/gps_pwr/gps_pwr.c`
+- `gps_pwr.ko` -> `drivers/misc/mediatek/connectivity/gps/gps_pwr/gps_pwr.c`
+- `gt9764.ko` -> `drivers/misc/mediatek/lens/vcm/v4l2/gt9764/gt9764.c`
+- `gt9764.ko` -> `drivers/misc/mediatek/lens/vcm/v4l2/gt9764/gt9764.c`
+- `gt9772a.ko` -> `drivers/misc/mediatek/lens/vcm/v4l2/gt9772a/gt9772a.c`
+- `gt9772a.ko` -> `drivers/misc/mediatek/lens/vcm/v4l2/gt9772a/gt9772a.c`
+- `gt9772b.ko` -> `drivers/misc/mediatek/lens/vcm/v4l2/gt9772b/gt9772b.c`
+- `gt9772b.ko` -> `drivers/misc/mediatek/lens/vcm/v4l2/gt9772b/gt9772b.c`
+- `hf_manager.ko` -> `drivers/misc/mediatek/sensor/2.0/core/hf_manager.c`, `drivers/misc/mediatek/sensor/2.0/core/hf_manager.h`
+- `hf_manager.ko` -> `drivers/misc/mediatek/sensor/2.0/core/hf_manager.c`, `drivers/misc/mediatek/sensor/2.0/core/hf_manager.h`
+- `imgsensor-glue.ko` -> `drivers/misc/mediatek/imgsensor/src-v4l2/imgsensor-glue/imgsensor-glue.c`, `drivers/misc/mediatek/imgsensor/src-v4l2/imgsensor-glue/imgsensor-glue.h`
+- `imgsensor-glue.ko` -> `drivers/misc/mediatek/imgsensor/src-v4l2/imgsensor-glue/imgsensor-glue.c`, `drivers/misc/mediatek/imgsensor/src-v4l2/imgsensor-glue/imgsensor-glue.h`
+- `imgsensor.ko` -> `drivers/misc/mediatek/imgsensor/src/common/v1_1/imgsensor.c`, `drivers/misc/mediatek/imgsensor/src/common/v1_1/imgsensor.h`
+- `imgsensor.ko` -> `drivers/misc/mediatek/imgsensor/src/common/v1_1/imgsensor.c`, `drivers/misc/mediatek/imgsensor/src/common/v1_1/imgsensor.h`
+- `lc898229.ko` -> `drivers/misc/mediatek/lens/vcm/v4l2/lc898229/lc898229.c`
+- `lc898229.ko` -> `drivers/misc/mediatek/lens/vcm/v4l2/lc898229/lc898229.c`
+- `lm3644.ko` -> `drivers/misc/mediatek/flashlight/v4l2/lm3644.c`
+- `lm3644.ko` -> `drivers/misc/mediatek/flashlight/v4l2/lm3644.c`
+- `mddp.ko` -> `drivers/misc/mediatek/connectivity/wlan/core/gen4m/include/mgmt/mddp.h`, `drivers/misc/mediatek/connectivity/wlan/core/gen4m/mgmt/mddp.c`
+- `mddp.ko` -> `drivers/misc/mediatek/connectivity/wlan/core/gen4m/include/mgmt/mddp.h`, `drivers/misc/mediatek/connectivity/wlan/core/gen4m/mgmt/mddp.c`
+- `mt6368-accdet.ko` -> `sound/soc/codecs/mt6368-accdet.c`, `sound/soc/codecs/mt6368-accdet.h`
+- `mt6368-accdet.ko` -> `sound/soc/codecs/mt6368-accdet.c`, `sound/soc/codecs/mt6368-accdet.h`
+- `mt6895-mt6368.ko` -> `sound/soc/mediatek/mt6895/mt6895-mt6368.c`
+- `mt6895-mt6368.ko` -> `sound/soc/mediatek/mt6895/mt6895-mt6368.c`
+- `mtk-afe-external.ko` -> `sound/soc/mediatek/common/mtk-afe-external.c`, `sound/soc/mediatek/common/mtk-afe-external.h`
+- `mtk-afe-external.ko` -> `sound/soc/mediatek/common/mtk-afe-external.c`, `sound/soc/mediatek/common/mtk-afe-external.h`
+- `mtk-btcvsd.ko` -> `sound/soc/mediatek/common/mtk-btcvsd.c`
+- `mtk-btcvsd.ko` -> `sound/soc/mediatek/common/mtk-btcvsd.c`
+- `mtk-composite.ko` -> `drivers/misc/mediatek/flashlight/mtk-composite.c`, `drivers/misc/mediatek/flashlight/mtk-composite.h`, `drivers/misc/mediatek/lens/vcm/v4l2/media/mtk-composite.c`
+- `mtk-composite.ko` -> `drivers/misc/mediatek/flashlight/mtk-composite.c`, `drivers/misc/mediatek/flashlight/mtk-composite.h`, `drivers/misc/mediatek/lens/vcm/v4l2/media/mtk-composite.c`
+- `mtk-cqdma.ko` -> `drivers/dma/mediatek/mtk-cqdma.c`
+- `mtk-cqdma.ko` -> `drivers/dma/mediatek/mtk-cqdma.c`
+- `mtk-dvfsrc-start.ko` -> `drivers/soc/mediatek/mtk-dvfsrc-start.c`
+- `mtk-dvfsrc-start.ko` -> `drivers/soc/mediatek/mtk-dvfsrc-start.c`
+- `mtk-ipesys-me.ko` -> `drivers/media/platform/mtk-isp/mtk-ipesys-me/mtk-ipesys-me.c`, `drivers/media/platform/mtk-isp/mtk-ipesys-me/mtk-ipesys-me.h`
+- `mtk-ipesys-me.ko` -> `drivers/media/platform/mtk-isp/mtk-ipesys-me/mtk-ipesys-me.c`, `drivers/media/platform/mtk-isp/mtk-ipesys-me/mtk-ipesys-me.h`
+- `mtk-lpm.ko` -> `include/linux/soc/mediatek/mtk-lpm.h`
+- `mtk-lpm.ko` -> `include/linux/soc/mediatek/mtk-lpm.h`
+- `mtk-mbox.ko` -> `drivers/soc/mediatek/mtk-mbox.c`, `include/linux/soc/mediatek/mtk-mbox.h`
+- `mtk-mbox.ko` -> `drivers/soc/mediatek/mtk-mbox.c`, `include/linux/soc/mediatek/mtk-mbox.h`
+- `mtk-pm-domain-disable-unused.ko` -> `drivers/soc/mediatek/mtk-pm-domain-disable-unused.c`
+- `mtk-pm-domain-disable-unused.ko` -> `drivers/soc/mediatek/mtk-pm-domain-disable-unused.c`
+- `mtk-pmic-oc-debug.ko` -> `drivers/misc/mediatek/pmic_protect/mtk-pmic-oc-debug.c`
+- `mtk-pmic-oc-debug.ko` -> `drivers/misc/mediatek/pmic_protect/mtk-pmic-oc-debug.c`
+- `mtk-scp-ultra.ko` -> `sound/soc/mediatek/ultrasound/ultra_common/mtk-scp-ultra.c`, `sound/soc/mediatek/ultrasound/ultra_common/mtk-scp-ultra.h`
+- `mtk-scp-ultra.ko` -> `sound/soc/mediatek/ultrasound/ultra_common/mtk-scp-ultra.c`, `sound/soc/mediatek/ultrasound/ultra_common/mtk-scp-ultra.h`
+- `mtk-scp-vow.ko` -> `sound/soc/mediatek/vow/mtk-scp-vow.c`, `sound/soc/mediatek/vow/mtk-scp-vow.h`
+- `mtk-scp-vow.ko` -> `sound/soc/mediatek/vow/mtk-scp-vow.c`, `sound/soc/mediatek/vow/mtk-scp-vow.h`
+- `mtk-soc-offload-common.ko` -> `sound/soc/mediatek/audio_dsp/mtk-soc-offload-common.c`
+- `mtk-soc-offload-common.ko` -> `sound/soc/mediatek/audio_dsp/mtk-soc-offload-common.c`
+- `mtk-sp-spk-amp.ko` -> `sound/soc/mediatek/common/mtk-sp-spk-amp.c`, `sound/soc/mediatek/common/mtk-sp-spk-amp.h`
+- `mtk-sp-spk-amp.ko` -> `sound/soc/mediatek/common/mtk-sp-spk-amp.c`, `sound/soc/mediatek/common/mtk-sp-spk-amp.h`
+- `mtk-vmm-dbg.ko` -> `drivers/misc/mediatek/vmm_dbg/mtk-vmm-dbg.c`
+- `mtk-vmm-dbg.ko` -> `drivers/misc/mediatek/vmm_dbg/mtk-vmm-dbg.c`
+- `mtk-vmm-regulator.ko` -> `drivers/regulator/mtk-vmm-regulator.c`, `drivers/regulator/mtk-vmm-regulator.h`
+- `mtk-vmm-regulator.ko` -> `drivers/regulator/mtk-vmm-regulator.c`, `drivers/regulator/mtk-vmm-regulator.h`
+- `mtk_aie.ko` -> `drivers/media/platform/mtk-aie/mtk_aie.h`
+- `mtk_aie.ko` -> `drivers/media/platform/mtk-aie/mtk_aie.h`
+- `mtk_battery_oc_throttling.ko` -> `drivers/misc/mediatek/power_throttling/mtk_battery_oc_throttling.c`, `drivers/misc/mediatek/power_throttling/mtk_battery_oc_throttling.h`
+- `mtk_battery_oc_throttling.ko` -> `drivers/misc/mediatek/power_throttling/mtk_battery_oc_throttling.c`, `drivers/misc/mediatek/power_throttling/mtk_battery_oc_throttling.h`
+- `mtk_bp_thl.ko` -> `drivers/misc/mediatek/power_throttling/mtk_bp_thl.c`, `drivers/misc/mediatek/power_throttling/mtk_bp_thl.h`
+- `mtk_bp_thl.ko` -> `drivers/misc/mediatek/power_throttling/mtk_bp_thl.c`, `drivers/misc/mediatek/power_throttling/mtk_bp_thl.h`
+- `mtk_ccu.ko` -> `include/linux/remoteproc/mtk_ccu.h`
+- `mtk_ccu.ko` -> `include/linux/remoteproc/mtk_ccu.h`
+- `mtk_cm_ipi.ko` -> `drivers/misc/mediatek/cm_mgr/mtk_cm_ipi.c`, `drivers/misc/mediatek/cm_mgr/mtk_cm_ipi.h`
+- `mtk_cm_ipi.ko` -> `drivers/misc/mediatek/cm_mgr/mtk_cm_ipi.c`, `drivers/misc/mediatek/cm_mgr/mtk_cm_ipi.h`
+- `mtk_cm_mgr_mt6895.ko` -> `drivers/misc/mediatek/cm_mgr/mtk_cm_mgr_mt6895.c`, `drivers/misc/mediatek/cm_mgr/mtk_cm_mgr_mt6895.h`
+- `mtk_cm_mgr_mt6895.ko` -> `drivers/misc/mediatek/cm_mgr/mtk_cm_mgr_mt6895.c`, `drivers/misc/mediatek/cm_mgr/mtk_cm_mgr_mt6895.h`
+- `mtk_cpu_power_throttling.ko` -> `drivers/misc/mediatek/power_throttling/mtk_cpu_power_throttling.c`, `drivers/misc/mediatek/power_throttling/mtk_cpu_power_throttling.h`
+- `mtk_cpu_power_throttling.ko` -> `drivers/misc/mediatek/power_throttling/mtk_cpu_power_throttling.c`, `drivers/misc/mediatek/power_throttling/mtk_cpu_power_throttling.h`
+- `mtk_dynamic_loading_throttling.ko` -> `drivers/misc/mediatek/power_throttling/mtk_dynamic_loading_throttling.c`, `drivers/misc/mediatek/power_throttling/mtk_dynamic_loading_throttling.h`
+- `mtk_dynamic_loading_throttling.ko` -> `drivers/misc/mediatek/power_throttling/mtk_dynamic_loading_throttling.c`, `drivers/misc/mediatek/power_throttling/mtk_dynamic_loading_throttling.h`
+- `mtk_imgsys_v4l2.ko` -> `drivers/media/platform/mtk-isp/imgsys/mtk_imgsys_v4l2.h`
+- `mtk_imgsys_v4l2.ko` -> `drivers/media/platform/mtk-isp/imgsys/mtk_imgsys_v4l2.h`
+- `mtk_irtx_pwm.ko` -> `drivers/misc/mediatek/irtx/mtk_irtx_pwm.c`
+- `mtk_irtx_pwm.ko` -> `drivers/misc/mediatek/irtx/mtk_irtx_pwm.c`
+- `mtk_low_battery_throttling.ko` -> `drivers/misc/mediatek/connectivity/compat/include/mtk_low_battery_throttling.h`, `drivers/misc/mediatek/power_throttling/mtk_low_battery_throttling.c`, `drivers/misc/mediatek/power_throttling/mtk_low_battery_throttling.h`
+- `mtk_low_battery_throttling.ko` -> `drivers/misc/mediatek/connectivity/compat/include/mtk_low_battery_throttling.h`, `drivers/misc/mediatek/power_throttling/mtk_low_battery_throttling.c`, `drivers/misc/mediatek/power_throttling/mtk_low_battery_throttling.h`
+- `mtk_md_power_throttling.ko` -> `drivers/misc/mediatek/power_throttling/mtk_md_power_throttling.c`, `drivers/misc/mediatek/power_throttling/mtk_md_power_throttling.h`
+- `mtk_md_power_throttling.ko` -> `drivers/misc/mediatek/power_throttling/mtk_md_power_throttling.c`, `drivers/misc/mediatek/power_throttling/mtk_md_power_throttling.h`
+- `mtk_mdpm.ko` -> `drivers/misc/mediatek/mdpm/mtk_mdpm.c`, `drivers/misc/mediatek/mdpm/mtk_mdpm.h`
+- `mtk_mdpm.ko` -> `drivers/misc/mediatek/mdpm/mtk_mdpm.c`, `drivers/misc/mediatek/mdpm/mtk_mdpm.h`
+- `mtk_pbm.ko` -> `drivers/misc/mediatek/pbm/mtk_pbm.c`, `drivers/misc/mediatek/pbm/mtk_pbm.h`
+- `mtk_pbm.ko` -> `drivers/misc/mediatek/pbm/mtk_pbm.c`, `drivers/misc/mediatek/pbm/mtk_pbm.h`
+- `mtk_rpmsg_mbox.ko` -> `drivers/rpmsg/mtk_rpmsg_mbox.c`, `include/linux/rpmsg/mtk_rpmsg_mbox.h`
+- `mtk_rpmsg_mbox.ko` -> `drivers/rpmsg/mtk_rpmsg_mbox.c`, `include/linux/rpmsg/mtk_rpmsg_mbox.h`
+- `mtk_sec_heap.ko` -> `drivers/dma-buf/heaps/mtk_sec_heap.c`
+- `mtk_sec_heap.ko` -> `drivers/dma-buf/heaps/mtk_sec_heap.c`
+- `mtk_tinysys_ipi.ko` -> `drivers/soc/mediatek/mtk_tinysys_ipi.c`, `include/linux/soc/mediatek/mtk_tinysys_ipi.h`
+- `mtk_tinysys_ipi.ko` -> `drivers/soc/mediatek/mtk_tinysys_ipi.c`, `include/linux/soc/mediatek/mtk_tinysys_ipi.h`
+- `pmic_temp.ko` -> `drivers/thermal/mediatek/pmic_temp.c`
+- `pmic_temp.ko` -> `drivers/thermal/mediatek/pmic_temp.c`
+- `pmsr.ko` -> `drivers/misc/mediatek/pmsr/pmsr.c`, `drivers/misc/mediatek/pmsr/pmsr.h`, `net/wireless/pmsr.c`
+- `pmsr.ko` -> `drivers/misc/mediatek/pmsr/pmsr.c`, `drivers/misc/mediatek/pmsr/pmsr.h`, `net/wireless/pmsr.c`
+- `reboot-mode.ko` -> `drivers/power/reset/reboot-mode.c`, `include/linux/reboot-mode.h`
+- `reboot-mode.ko` -> `drivers/power/reset/reboot-mode.c`, `include/linux/reboot-mode.h`
+- `richtek_spm_cls.ko` -> `sound/soc/codecs/richtek/richtek_spm_cls.c`, `sound/soc/codecs/richtek/richtek_spm_cls.h`
+- `richtek_spm_cls.ko` -> `sound/soc/codecs/richtek/richtek_spm_cls.c`, `sound/soc/codecs/richtek/richtek_spm_cls.h`
+- `rpmb-mtk.ko` -> `drivers/char/rpmb/rpmb-mtk.c`, `drivers/char/rpmb/rpmb-mtk.h`
+- `rpmb-mtk.ko` -> `drivers/char/rpmb/rpmb-mtk.c`, `drivers/char/rpmb/rpmb-mtk.h`
+- `rpmb.ko` -> `include/linux/rpmb.h`
+- `rpmb.ko` -> `include/linux/rpmb.h`
+- `rps_perf.ko` -> `drivers/misc/mediatek/rps/rps_perf.c`, `drivers/misc/mediatek/rps/rps_perf.h`
+- `rps_perf.ko` -> `drivers/misc/mediatek/rps/rps_perf.c`, `drivers/misc/mediatek/rps/rps_perf.h`
+- `scheduler.ko` -> `drivers/gpu/drm/i915/gvt/scheduler.c`, `drivers/gpu/drm/i915/gvt/scheduler.h`
+- `scheduler.ko` -> `drivers/gpu/drm/i915/gvt/scheduler.c`, `drivers/gpu/drm/i915/gvt/scheduler.h`
+- `scp.ko` -> `drivers/misc/mediatek/scp/include/scp.h`
+- `scp.ko` -> `drivers/misc/mediatek/scp/include/scp.h`
+- `sec.ko` -> `drivers/crypto/hisilicon/sec2/sec.h`, `drivers/gpu/drm/nouveau/include/nvkm/engine/sec.h`, `drivers/net/wireless/realtek/rtw88/sec.c`
+- `sec.ko` -> `drivers/crypto/hisilicon/sec2/sec.h`, `drivers/gpu/drm/nouveau/include/nvkm/engine/sec.h`, `drivers/net/wireless/realtek/rtw88/sec.c`
+- `sensorhub.ko` -> `drivers/misc/mediatek/sensor/2.0/sensorhub/sensorhub.h`
+- `sensorhub.ko` -> `drivers/misc/mediatek/sensor/2.0/sensorhub/sensorhub.h`
+- `soc_temp_lvts.ko` -> `drivers/thermal/mediatek/soc_temp_lvts.c`, `drivers/thermal/mediatek/soc_temp_lvts.h`
+- `soc_temp_lvts.ko` -> `drivers/thermal/mediatek/soc_temp_lvts.c`, `drivers/thermal/mediatek/soc_temp_lvts.h`
+- `spmi-mtk-mpu.ko` -> `drivers/spmi/spmi-mtk-mpu.c`
+- `spmi-mtk-mpu.ko` -> `drivers/spmi/spmi-mtk-mpu.c`
+- `spmtwam.ko` -> `drivers/misc/mediatek/pmsr/twam/spmtwam.c`, `drivers/misc/mediatek/pmsr/twam/spmtwam.h`
+- `spmtwam.ko` -> `drivers/misc/mediatek/pmsr/twam/spmtwam.c`, `drivers/misc/mediatek/pmsr/twam/spmtwam.h`
+- `syscon-reboot-mode.ko` -> `drivers/power/reset/syscon-reboot-mode.c`
+- `syscon-reboot-mode.ko` -> `drivers/power/reset/syscon-reboot-mode.c`
+- `thermal-generic-adc.ko` -> `drivers/thermal/thermal-generic-adc.c`
+- `thermal-generic-adc.ko` -> `drivers/thermal/thermal-generic-adc.c`
+- `thermal_interface.ko` -> `drivers/thermal/mediatek/thermal_interface.c`, `drivers/thermal/mediatek/thermal_interface.h`
+- `thermal_interface.ko` -> `drivers/thermal/mediatek/thermal_interface.c`, `drivers/thermal/mediatek/thermal_interface.h`
+- `thermal_trace.ko` -> `drivers/thermal/mediatek/thermal_trace.c`, `drivers/thermal/mediatek/thermal_trace.h`, `drivers/thermal/thermal_trace.h`
+- `thermal_trace.ko` -> `drivers/thermal/mediatek/thermal_trace.c`, `drivers/thermal/mediatek/thermal_trace.h`, `drivers/thermal/thermal_trace.h`
+- `v4l2-fwnode.ko` -> `drivers/media/v4l2-core/v4l2-fwnode.c`, `include/media/v4l2-fwnode.h`
+- `v4l2-fwnode.ko` -> `drivers/media/v4l2-core/v4l2-fwnode.c`, `include/media/v4l2-fwnode.h`
+- `vcp.ko` -> `drivers/misc/mediatek/vcp/include/vcp.h`
+- `vcp.ko` -> `drivers/misc/mediatek/vcp/include/vcp.h`
+- `widevine_driver.ko` -> `drivers/misc/mediatek/widevine_drm/widevine_driver.c`, `drivers/misc/mediatek/widevine_drm/widevine_driver.h`
+- `widevine_driver.ko` -> `drivers/misc/mediatek/widevine_drm/widevine_driver.c`, `drivers/misc/mediatek/widevine_drm/widevine_driver.h`
+- `zsmalloc.ko` -> `include/linux/zsmalloc.h`, `mm/zsmalloc.c`
+- `zsmalloc.ko` -> `include/linux/zsmalloc.h`, `mm/zsmalloc.c`
+
+## 模糊命中（需人工确认）
+
+- `adsp-v2.ko` -> `arch/arc/include/asm/dsp.h`, `arch/mips/include/asm/dsp.h`, `arch/sparc/kernel/ds.c`
+- `adsp-v2.ko` -> `arch/arc/include/asm/dsp.h`, `arch/mips/include/asm/dsp.h`, `arch/sparc/kernel/ds.c`
+- `ak7377d.ko` -> `tools/build/tests/ex/a.c`, `tools/build/tests/ex/d.c`
+- `ak7377d.ko` -> `tools/build/tests/ex/a.c`, `tools/build/tests/ex/d.c`
+- `apusys.ko` -> `arch/arc/kernel/sys.c`, `arch/arm64/kernel/sys.c`, `arch/s390/include/asm/ap.h`
+- `apusys.ko` -> `arch/arc/kernel/sys.c`, `arch/arm64/kernel/sys.c`, `arch/s390/include/asm/ap.h`
+- `atf_logger.ko` -> `arch/arm64/kvm/at.c`, `drivers/gpu/drm/amd/display/dc/basics/logger.h`, `drivers/gpu/drm/nouveau/include/nvif/log.h`
+- `atf_logger.ko` -> `arch/arm64/kvm/at.c`, `drivers/gpu/drm/amd/display/dc/basics/logger.h`, `drivers/gpu/drm/nouveau/include/nvif/log.h`
+- `aw36515fcr.ko` -> `drivers/nvme/host/fc.c`, `drivers/nvme/host/fc.h`, `drivers/nvme/target/fc.c`
+- `aw36515fcr.ko` -> `drivers/nvme/host/fc.c`, `drivers/nvme/host/fc.h`, `drivers/nvme/target/fc.c`
+- `bbklog_enable.ko` -> `drivers/gpu/drm/nouveau/include/nvif/log.h`, `drivers/net/ethernet/mellanox/mlx5/core/en.h`, `drivers/net/wireless/broadcom/b43/lo.c`
+- `bbklog_enable.ko` -> `drivers/gpu/drm/nouveau/include/nvif/log.h`, `drivers/net/ethernet/mellanox/mlx5/core/en.h`, `drivers/net/wireless/broadcom/b43/lo.c`
+- `bt_drv_6895.ko` -> `drivers/gpu/drm/stm/drv.c`, `drivers/misc/mediatek/connectivity/bt/mt66xx/wmt/bt.h`, `drivers/net/wireless/intel/iwlwifi/cfg/dr.c`
+- `bt_drv_6895.ko` -> `drivers/gpu/drm/stm/drv.c`, `drivers/misc/mediatek/connectivity/bt/mt66xx/wmt/bt.h`, `drivers/net/wireless/intel/iwlwifi/cfg/dr.c`
+- `btif_drv.ko` -> `arch/x86/kernel/cpu/mtrr/if.c`, `drivers/gpu/drm/stm/drv.c`, `drivers/misc/mediatek/connectivity/bt/mt66xx/wmt/bt.h`
+- `btif_drv.ko` -> `arch/x86/kernel/cpu/mtrr/if.c`, `drivers/gpu/drm/stm/drv.c`, `drivers/misc/mediatek/connectivity/bt/mt66xx/wmt/bt.h`
+- `c2k_usb.ko` -> `arch/arm/mach-omap1/usb.c`, `arch/arm/mach-omap1/usb.h`, `arch/mips/alchemy/common/usb.c`
+- `c2k_usb.ko` -> `arch/arm/mach-omap1/usb.c`, `arch/arm/mach-omap1/usb.h`, `arch/mips/alchemy/common/usb.c`
+- `c2k_usb_f_via_atc.ko` -> `arch/arm/mach-omap1/tc.h`, `arch/arm/mach-omap1/usb.c`, `arch/arm/mach-omap1/usb.h`
+- `c2k_usb_f_via_atc.ko` -> `arch/arm/mach-omap1/tc.h`, `arch/arm/mach-omap1/usb.c`, `arch/arm/mach-omap1/usb.h`
+- `c2k_usb_f_via_ets.ko` -> `arch/arm/mach-omap1/usb.c`, `arch/arm/mach-omap1/usb.h`, `arch/m68k/mac/via.c`
+- `c2k_usb_f_via_ets.ko` -> `arch/arm/mach-omap1/usb.c`, `arch/arm/mach-omap1/usb.h`, `arch/m68k/mac/via.c`
+- `c2k_usb_f_via_gps.ko` -> `arch/arm/mach-omap1/usb.c`, `arch/arm/mach-omap1/usb.h`, `arch/m68k/mac/via.c`
+- `c2k_usb_f_via_gps.ko` -> `arch/arm/mach-omap1/usb.c`, `arch/arm/mach-omap1/usb.h`, `arch/m68k/mac/via.c`
+- `c2k_usb_f_via_modem.ko` -> `arch/arm/mach-omap1/usb.c`, `arch/arm/mach-omap1/usb.h`, `arch/m68k/mac/via.c`
+- `c2k_usb_f_via_modem.ko` -> `arch/arm/mach-omap1/usb.c`, `arch/arm/mach-omap1/usb.h`, `arch/m68k/mac/via.c`
+- `c2k_usb_f_via_pcv.ko` -> `arch/arm/mach-omap1/usb.c`, `arch/arm/mach-omap1/usb.h`, `arch/m68k/mac/via.c`
+- `c2k_usb_f_via_pcv.ko` -> `arch/arm/mach-omap1/usb.c`, `arch/arm/mach-omap1/usb.h`, `arch/m68k/mac/via.c`
+- `camera_af_media.ko` -> `drivers/net/ethernet/dec/tulip/media.c`, `drivers/net/wireless/realtek/rtlwifi/cam.c`, `drivers/net/wireless/realtek/rtlwifi/cam.h`
+- `camera_af_media.ko` -> `drivers/net/ethernet/dec/tulip/media.c`, `drivers/net/wireless/realtek/rtlwifi/cam.c`, `drivers/net/wireless/realtek/rtlwifi/cam.h`
+- `camera_dpe_isp70.ko` -> `drivers/gpu/drm/nouveau/include/nvkm/subdev/bios/dp.h`, `drivers/gpu/drm/nouveau/nvkm/engine/disp/dp.c`, `drivers/gpu/drm/nouveau/nvkm/engine/disp/dp.h`
+- `camera_dpe_isp70.ko` -> `drivers/gpu/drm/nouveau/include/nvkm/subdev/bios/dp.h`, `drivers/gpu/drm/nouveau/nvkm/engine/disp/dp.c`, `drivers/gpu/drm/nouveau/nvkm/engine/disp/dp.h`
+- `camera_eeprom.ko` -> `arch/arm/include/asm/prom.h`, `arch/m68k/sun3x/prom.c`, `arch/microblaze/kernel/prom.c`
+- `camera_eeprom.ko` -> `arch/arm/include/asm/prom.h`, `arch/m68k/sun3x/prom.c`, `arch/microblaze/kernel/prom.c`
+- `ccci_ccif.ko` -> `arch/x86/kernel/cpu/mtrr/if.c`, `drivers/usb/chipidea/ci.h`, `include/linux/i3c/ccc.h`
+- `ccci_ccif.ko` -> `arch/x86/kernel/cpu/mtrr/if.c`, `drivers/usb/chipidea/ci.h`, `include/linux/i3c/ccc.h`
+- `ccci_dpmaif.ko` -> `arch/arm/mach-at91/pm.c`, `arch/arm/mach-at91/pm.h`, `arch/arm/mach-davinci/pm.c`
+- `ccci_dpmaif.ko` -> `arch/arm/mach-at91/pm.c`, `arch/arm/mach-at91/pm.h`, `arch/arm/mach-davinci/pm.c`
+- `ccci_md_all.ko` -> `drivers/comedi/drivers/ni_routing/ni_device_routes/all.h`, `drivers/comedi/drivers/ni_routing/ni_route_values/all.h`, `drivers/md/md.c`
+- `ccci_md_all.ko` -> `drivers/comedi/drivers/ni_routing/ni_device_routes/all.h`, `drivers/comedi/drivers/ni_routing/ni_route_values/all.h`, `drivers/md/md.c`
+- `ccci_util_lib.ko` -> `arch/um/os-Linux/util.c`, `drivers/crypto/bcm/util.c`, `drivers/crypto/bcm/util.h`
+- `ccci_util_lib.ko` -> `arch/um/os-Linux/util.c`, `drivers/crypto/bcm/util.c`, `drivers/crypto/bcm/util.h`
+- `ccd_rpmsg.ko` -> `arch/arm/mach-at91/pm.c`, `arch/arm/mach-at91/pm.h`, `arch/arm/mach-davinci/pm.c`
+- `ccd_rpmsg.ko` -> `arch/arm/mach-at91/pm.c`, `arch/arm/mach-at91/pm.h`, `arch/arm/mach-davinci/pm.c`
+- `clk-dbg-mt6895.ko` -> `arch/m68k/coldfire/clk.c`, `arch/mips/bcm63xx/clk.c`, `arch/mips/boot/compressed/dbg.c`
+- `clk-dbg-mt6895.ko` -> `arch/m68k/coldfire/clk.c`, `arch/mips/bcm63xx/clk.c`, `arch/mips/boot/compressed/dbg.c`
+- `cmdq-sec-drv.ko` -> `arch/arm/mach-omap2/cm.h`, `arch/sh/include/mach-se/mach/se.h`, `drivers/acpi/ec.c`
+- `cmdq-sec-drv.ko` -> `arch/arm/mach-omap2/cm.h`, `arch/sh/include/mach-se/mach/se.h`, `drivers/acpi/ec.c`
+- `connadp.ko` -> `drivers/gpu/drm/nouveau/include/nvif/conn.h`, `drivers/gpu/drm/nouveau/include/nvkm/subdev/bios/conn.h`, `drivers/gpu/drm/nouveau/include/nvkm/subdev/bios/dp.h`
+- `connadp.ko` -> `drivers/gpu/drm/nouveau/include/nvif/conn.h`, `drivers/gpu/drm/nouveau/include/nvkm/subdev/bios/conn.h`, `drivers/gpu/drm/nouveau/include/nvkm/subdev/bios/dp.h`
+- `connscp.ko` -> `drivers/gpu/drm/nouveau/include/nvif/conn.h`, `drivers/gpu/drm/nouveau/include/nvkm/subdev/bios/conn.h`, `drivers/gpu/drm/nouveau/nvif/conn.c`
+- `connscp.ko` -> `drivers/gpu/drm/nouveau/include/nvif/conn.h`, `drivers/gpu/drm/nouveau/include/nvkm/subdev/bios/conn.h`, `drivers/gpu/drm/nouveau/nvif/conn.c`
+- `cpudvfs.ko` -> `arch/arm/include/asm/cpu.h`, `arch/arm/mach-imx/cpu.c`, `arch/arm/mach-s3c/cpu.c`
+- `cpudvfs.ko` -> `arch/arm/include/asm/cpu.h`, `arch/arm/mach-imx/cpu.c`, `arch/arm/mach-s3c/cpu.c`
+- `cpufreq_sugov_ext.ko` -> `arch/arm/include/asm/cpu.h`, `arch/arm/mach-imx/cpu.c`, `arch/arm/mach-s3c/cpu.c`
+- `cpufreq_sugov_ext.ko` -> `arch/arm/include/asm/cpu.h`, `arch/arm/mach-imx/cpu.c`, `arch/arm/mach-s3c/cpu.c`
+- `csc_driver.ko` -> `arch/mips/bcm63xx/cs.c`, `arch/parisc/math-emu/driver.c`, `arch/x86/kernel/cpu/sgx/driver.c`
+- `csc_driver.ko` -> `arch/mips/bcm63xx/cs.c`, `arch/parisc/math-emu/driver.c`, `arch/x86/kernel/cpu/sgx/driver.c`
+- `dw9781c.ko` -> `drivers/dma/dw/dw.c`, `include/linux/dma/dw.h`, `tools/build/tests/ex/c.c`
+- `dw9781c.ko` -> `drivers/dma/dw/dw.c`, `include/linux/dma/dw.h`, `tools/build/tests/ex/c.c`
+- `dw9800k.ko` -> `drivers/dma/dw/dw.c`, `include/linux/dma/dw.h`, `tools/build/tests/ex/d.c`
+- `dw9800k.ko` -> `drivers/dma/dw/dw.c`, `include/linux/dma/dw.h`, `tools/build/tests/ex/d.c`
+- `dw9800vpd2314.ko` -> `arch/arm/mach-omap2/vp.c`, `arch/arm/mach-omap2/vp.h`, `drivers/dma/dw/dw.c`
+- `dw9800vpd2314.ko` -> `arch/arm/mach-omap2/vp.c`, `arch/arm/mach-omap2/vp.h`, `drivers/dma/dw/dw.c`
+- `elliptic-ultrasound.ko` -> `arch/powerpc/platforms/pseries/ras.c`, `arch/x86/events/intel/pt.c`, `arch/x86/events/intel/pt.h`
+- `elliptic-ultrasound.ko` -> `arch/powerpc/platforms/pseries/ras.c`, `arch/x86/events/intel/pt.c`, `arch/x86/events/intel/pt.h`
+- `fhctl.ko` -> `arch/sparc/include/asm/fhc.h`, `drivers/clk/mediatek/clk-fhctl-ap.c`, `drivers/clk/mediatek/clk-fhctl-debug.c`
+- `fhctl.ko` -> `arch/sparc/include/asm/fhc.h`, `drivers/clk/mediatek/clk-fhctl-ap.c`, `drivers/clk/mediatek/clk-fhctl-debug.c`
+- `fmradio_drv_connac2x.ko` -> `arch/alpha/include/asm/io.h`, `arch/alpha/kernel/io.c`, `arch/arc/include/asm/io.h`
+- `fmradio_drv_connac2x.ko` -> `arch/alpha/include/asm/io.h`, `arch/alpha/kernel/io.c`, `arch/arc/include/asm/io.h`
+- `fp_dispatch_event.ko` -> `arch/arm/kernel/patch.c`, `arch/arm/mach-omap1/tc.h`, `arch/arm64/kvm/at.c`
+- `fp_dispatch_event.ko` -> `arch/arm/kernel/patch.c`, `arch/arm/mach-omap1/tc.h`, `arch/arm64/kvm/at.c`
+- `fp_id.ko` -> `arch/arm/mach-omap1/id.c`, `arch/arm/mach-omap2/id.c`, `arch/arm/mach-omap2/id.h`
+- `fp_id.ko` -> `arch/arm/mach-omap1/id.c`, `arch/arm/mach-omap2/id.c`, `arch/arm/mach-omap2/id.h`
+- `fpsgo.ko` -> `drivers/net/wireless/morsemicro/mm81x/ps.c`, `drivers/net/wireless/morsemicro/mm81x/ps.h`, `drivers/net/wireless/realtek/rtlwifi/ps.c`
+- `fpsgo.ko` -> `drivers/net/wireless/morsemicro/mm81x/ps.c`, `drivers/net/wireless/morsemicro/mm81x/ps.h`, `drivers/net/wireless/realtek/rtlwifi/ps.c`
+- `gps_drv_dl_v050.ko` -> `drivers/gpu/drm/stm/drv.c`, `drivers/misc/mediatek/connectivity/gps/gps_stp/gps.h`, `drivers/net/wireless/intel/iwlwifi/cfg/dr.c`
+- `gps_drv_dl_v050.ko` -> `drivers/gpu/drm/stm/drv.c`, `drivers/misc/mediatek/connectivity/gps/gps_stp/gps.h`, `drivers/net/wireless/intel/iwlwifi/cfg/dr.c`
+- `gps_scp.ko` -> `drivers/media/platform/ti/vpe/sc.c`, `drivers/media/platform/ti/vpe/sc.h`, `drivers/misc/mediatek/connectivity/gps/gps_stp/gps.h`
+- `gps_scp.ko` -> `drivers/media/platform/ti/vpe/sc.c`, `drivers/media/platform/ti/vpe/sc.h`, `drivers/misc/mediatek/connectivity/gps/gps_stp/gps.h`
+- `gpueb.ko` -> `drivers/clk/mediatek/clk-fhctl-gpueb.c`, `drivers/gpu/drm/nouveau/nvkm/subdev/gsp/rm/gpu.h`, `drivers/gpu/mediatek/gpueb/gpueb_debug.c`
+- `gpueb.ko` -> `drivers/clk/mediatek/clk-fhctl-gpueb.c`, `drivers/gpu/drm/nouveau/nvkm/subdev/gsp/rm/gpu.h`, `drivers/gpu/mediatek/gpueb/gpueb_debug.c`
+- `gt9772c.ko` -> `tools/build/tests/ex/c.c`
+- `gt9772c.ko` -> `tools/build/tests/ex/c.c`
+- `gz_ipc_mod.ko` -> `drivers/hid/intel-ish-hid/ipc/ipc.c`, `drivers/usb/renesas_usbhs/mod.c`, `drivers/usb/renesas_usbhs/mod.h`
+- `gz_ipc_mod.ko` -> `drivers/hid/intel-ish-hid/ipc/ipc.c`, `drivers/usb/renesas_usbhs/mod.c`, `drivers/usb/renesas_usbhs/mod.h`
+- `gz_irq_mod.ko` -> `arch/alpha/include/asm/irq.h`, `arch/alpha/kernel/irq.c`, `arch/arc/include/asm/irq.h`
+- `gz_irq_mod.ko` -> `arch/alpha/include/asm/irq.h`, `arch/alpha/kernel/irq.c`, `arch/arc/include/asm/irq.h`
+- `gz_log_mod.ko` -> `drivers/gpu/drm/nouveau/include/nvif/log.h`, `drivers/net/wireless/broadcom/b43/lo.c`, `drivers/net/wireless/broadcom/b43/lo.h`
+- `gz_log_mod.ko` -> `drivers/gpu/drm/nouveau/include/nvif/log.h`, `drivers/net/wireless/broadcom/b43/lo.c`, `drivers/net/wireless/broadcom/b43/lo.h`
+- `gz_main_mod.ko` -> `arch/alpha/boot/main.c`, `arch/loongarch/kvm/main.c`, `arch/powerpc/boot/main.c`
+- `gz_main_mod.ko` -> `arch/alpha/boot/main.c`, `arch/loongarch/kvm/main.c`, `arch/powerpc/boot/main.c`
+- `gz_trusty_mod.ko` -> `drivers/misc/mediatek/geniezone/gz-trusty/trusty.c`, `drivers/misc/mediatek/geniezone/public/gz-trusty/trusty.h`, `drivers/net/ethernet/mellanox/mlx5/core/lib/st.c`
+- `gz_trusty_mod.ko` -> `drivers/misc/mediatek/geniezone/gz-trusty/trusty.c`, `drivers/misc/mediatek/geniezone/public/gz-trusty/trusty.h`, `drivers/net/ethernet/mellanox/mlx5/core/lib/st.c`
+- `gz_tz_system.ko` -> `arch/arc/kernel/sys.c`, `arch/arm/mach-highbank/system.c`, `arch/arm/mach-imx/system.c`
+- `gz_tz_system.ko` -> `arch/arc/kernel/sys.c`, `arch/arm/mach-highbank/system.c`, `arch/arm/mach-imx/system.c`
+- `gz_virtio_mod.ko` -> `arch/alpha/include/asm/io.h`, `arch/alpha/kernel/io.c`, `arch/arc/include/asm/io.h`
+- `gz_virtio_mod.ko` -> `arch/alpha/include/asm/io.h`, `arch/alpha/kernel/io.c`, `arch/arc/include/asm/io.h`
+- `handshake_counter.ko` -> `arch/sparc/kernel/ds.c`, `arch/x86/events/intel/ds.c`, `drivers/comedi/drivers/ke_counter.c`
+- `handshake_counter.ko` -> `arch/sparc/kernel/ds.c`, `arch/x86/events/intel/ds.c`, `drivers/comedi/drivers/ke_counter.c`
+- `jpeg-driver.ko` -> `arch/parisc/math-emu/driver.c`, `arch/x86/kernel/cpu/sgx/driver.c`, `arch/x86/kernel/cpu/sgx/driver.h`
+- `jpeg-driver.ko` -> `arch/parisc/math-emu/driver.c`, `arch/x86/kernel/cpu/sgx/driver.c`, `arch/x86/kernel/cpu/sgx/driver.h`
+- `load_track.ko` -> `drivers/acpi/ac.c`, `drivers/net/wireless/broadcom/b43/lo.c`, `drivers/net/wireless/broadcom/b43/lo.h`
+- `load_track.ko` -> `drivers/acpi/ac.c`, `drivers/net/wireless/broadcom/b43/lo.c`, `drivers/net/wireless/broadcom/b43/lo.h`
+- `logd_kernel.ko` -> `arch/sparc/kernel/kernel.h`, `arch/um/include/shared/kern.h`, `drivers/gpu/drm/nouveau/include/nvif/log.h`
+- `logd_kernel.ko` -> `arch/sparc/kernel/kernel.h`, `arch/um/include/shared/kern.h`, `drivers/gpu/drm/nouveau/include/nvif/log.h`
+- `mali_kbase_mt6895_r38.ko` -> `arch/sh/include/mach-se/mach/se.h`, `drivers/base/base.h`, `drivers/firmware/arm_scmi/base.c`
+- `mali_kbase_mt6895_r38.ko` -> `arch/sh/include/mach-se/mach/se.h`, `drivers/base/base.h`, `drivers/firmware/arm_scmi/base.c`
+- `mali_mgm_mt6895_r38.ko` -> `drivers/net/ethernet/ibm/emac/mal.c`, `drivers/net/ethernet/ibm/emac/mal.h`, `tools/build/tests/ex/a.c`
+- `mali_mgm_mt6895_r38.ko` -> `drivers/net/ethernet/ibm/emac/mal.c`, `drivers/net/ethernet/ibm/emac/mal.h`, `tools/build/tests/ex/a.c`
+- `mali_prot_alloc_mt6895_r38.ko` -> `drivers/comedi/drivers/ni_routing/ni_device_routes/all.h`, `drivers/comedi/drivers/ni_routing/ni_route_values/all.h`, `drivers/gpu/drm/nouveau/nvkm/subdev/gsp/rm/r535/alloc.c`
+- `mali_prot_alloc_mt6895_r38.ko` -> `drivers/comedi/drivers/ni_routing/ni_device_routes/all.h`, `drivers/comedi/drivers/ni_routing/ni_route_values/all.h`, `drivers/gpu/drm/nouveau/nvkm/subdev/gsp/rm/r535/alloc.c`
+- `max20328-i2c.ko` -> `arch/arm/mach-omap1/i2c.c`, `arch/arm/mach-omap1/i2c.h`, `arch/arm/mach-omap2/i2c.c`
+- `max20328-i2c.ko` -> `arch/arm/mach-omap1/i2c.c`, `arch/arm/mach-omap1/i2c.h`, `arch/arm/mach-omap2/i2c.c`
+- `mcupm.ko` -> `arch/arm/mach-at91/pm.c`, `arch/arm/mach-at91/pm.h`, `arch/arm/mach-davinci/pm.c`
+- `mcupm.ko` -> `arch/arm/mach-at91/pm.c`, `arch/arm/mach-at91/pm.h`, `arch/arm/mach-davinci/pm.c`
+- `md_cooling_all.ko` -> `drivers/comedi/drivers/ni_routing/ni_device_routes/all.h`, `drivers/comedi/drivers/ni_routing/ni_route_values/all.h`, `drivers/md/md.c`
+- `md_cooling_all.ko` -> `drivers/comedi/drivers/ni_routing/ni_device_routes/all.h`, `drivers/comedi/drivers/ni_routing/ni_route_values/all.h`, `drivers/md/md.c`
+- `met_backlight_api.ko` -> `arch/arm64/kernel/pi/pi.h`, `arch/powerpc/include/asm/backlight.h`, `arch/powerpc/platforms/powermac/backlight.c`
+- `met_backlight_api.ko` -> `arch/arm64/kernel/pi/pi.h`, `arch/powerpc/include/asm/backlight.h`, `arch/powerpc/platforms/powermac/backlight.c`
+- `met_emi_api.ko` -> `arch/arm64/kernel/pi/pi.h`, `arch/riscv/kernel/pi/pi.h`, `arch/s390/include/asm/ap.h`
+- `met_emi_api.ko` -> `arch/arm64/kernel/pi/pi.h`, `arch/riscv/kernel/pi/pi.h`, `arch/s390/include/asm/ap.h`
+- `met_gpu_adv_api.ko` -> `arch/arm64/kernel/pi/pi.h`, `arch/riscv/kernel/pi/pi.h`, `arch/s390/include/asm/ap.h`
+- `met_gpu_adv_api.ko` -> `arch/arm64/kernel/pi/pi.h`, `arch/riscv/kernel/pi/pi.h`, `arch/s390/include/asm/ap.h`
+- `met_gpu_api.ko` -> `arch/arm64/kernel/pi/pi.h`, `arch/riscv/kernel/pi/pi.h`, `arch/s390/include/asm/ap.h`
+- `met_gpu_api.ko` -> `arch/arm64/kernel/pi/pi.h`, `arch/riscv/kernel/pi/pi.h`, `arch/s390/include/asm/ap.h`
+- `met_ipi_api.ko` -> `arch/arm64/kernel/pi/pi.h`, `arch/loongarch/kvm/intc/ipi.c`, `arch/riscv/kernel/pi/pi.h`
+- `met_ipi_api.ko` -> `arch/arm64/kernel/pi/pi.h`, `arch/loongarch/kvm/intc/ipi.c`, `arch/riscv/kernel/pi/pi.h`
+- `met_mcupm_api.ko` -> `arch/arm/mach-at91/pm.c`, `arch/arm/mach-at91/pm.h`, `arch/arm/mach-davinci/pm.c`
+- `met_mcupm_api.ko` -> `arch/arm/mach-at91/pm.c`, `arch/arm/mach-at91/pm.h`, `arch/arm/mach-davinci/pm.c`
+- `met_scmi_api.ko` -> `arch/arm/mach-omap2/cm.h`, `arch/arm64/kernel/pi/pi.h`, `arch/riscv/kernel/pi/pi.h`
+- `met_scmi_api.ko` -> `arch/arm/mach-omap2/cm.h`, `arch/arm64/kernel/pi/pi.h`, `arch/riscv/kernel/pi/pi.h`
+- `met_sspm_api.ko` -> `arch/arm/include/asm/hardware/ssp.h`, `arch/arm/mach-at91/pm.c`, `arch/arm/mach-at91/pm.h`
+- `met_sspm_api.ko` -> `arch/arm/include/asm/hardware/ssp.h`, `arch/arm/mach-at91/pm.c`, `arch/arm/mach-at91/pm.h`
+- `met_vcore_api.ko` -> `arch/arm/mach-highbank/core.h`, `arch/arm/mach-hisi/core.h`, `arch/arm/mach-omap2/vc.c`
+- `met_vcore_api.ko` -> `arch/arm/mach-highbank/core.h`, `arch/arm/mach-hisi/core.h`, `arch/arm/mach-omap2/vc.c`
+- `msync2_frd.ko` -> `arch/mips/include/asm/sync.h`, `fs/sync.c`, `io_uring/sync.c`
+- `msync2_frd.ko` -> `arch/mips/include/asm/sync.h`, `fs/sync.c`, `io_uring/sync.c`
+- `mtk-cam-isp.ko` -> `drivers/gnss/mtk.c`, `drivers/media/platform/ti/omap3isp/isp.c`, `drivers/media/platform/ti/omap3isp/isp.h`
+- `mtk-cam-isp.ko` -> `drivers/gnss/mtk.c`, `drivers/media/platform/ti/omap3isp/isp.c`, `drivers/media/platform/ti/omap3isp/isp.h`
+- `mtk-cam-plat-mt6895.ko` -> `arch/arm64/kvm/at.c`, `drivers/gnss/mtk.c`, `drivers/misc/mediatek/connectivity/fmradio/plat/inc/plat.h`
+- `mtk-cam-plat-mt6895.ko` -> `arch/arm64/kvm/at.c`, `drivers/gnss/mtk.c`, `drivers/misc/mediatek/connectivity/fmradio/plat/inc/plat.h`
+- `mtk-cam-plat-util.ko` -> `arch/arm64/kvm/at.c`, `arch/um/os-Linux/util.c`, `drivers/crypto/bcm/util.c`
+- `mtk-cam-plat-util.ko` -> `arch/arm64/kvm/at.c`, `arch/um/os-Linux/util.c`, `drivers/crypto/bcm/util.c`
+- `mtk-lpm-dbg-common-v1.ko` -> `arch/arm/mach-at91/pm.c`, `arch/arm/mach-at91/pm.h`, `arch/arm/mach-davinci/common.c`
+- `mtk-lpm-dbg-common-v1.ko` -> `arch/arm/mach-at91/pm.c`, `arch/arm/mach-at91/pm.h`, `arch/arm/mach-davinci/common.c`
+- `mtk-lpm-dbg-mt6895.ko` -> `arch/arm/mach-at91/pm.c`, `arch/arm/mach-at91/pm.h`, `arch/arm/mach-davinci/pm.c`
+- `mtk-lpm-dbg-mt6895.ko` -> `arch/arm/mach-at91/pm.c`, `arch/arm/mach-at91/pm.h`, `arch/arm/mach-davinci/pm.c`
+- `mtk-lpm-plat-v1.ko` -> `arch/arm/mach-at91/pm.c`, `arch/arm/mach-at91/pm.h`, `arch/arm/mach-davinci/pm.c`
+- `mtk-lpm-plat-v1.ko` -> `arch/arm/mach-at91/pm.c`, `arch/arm/mach-at91/pm.h`, `arch/arm/mach-davinci/pm.c`
+- `mtk-pwm.ko` -> `drivers/gnss/mtk.c`, `drivers/leds/leds-mtk-pwm.c`, `drivers/net/phy/mediatek/mtk.h`
+- `mtk-pwm.ko` -> `drivers/gnss/mtk.c`, `drivers/leds/leds-mtk-pwm.c`, `drivers/net/phy/mediatek/mtk.h`
+- `mtk-ssc-dbg-v2.ko` -> `arch/mips/boot/compressed/dbg.c`, `drivers/gnss/mtk.c`, `drivers/media/platform/ti/vpe/sc.c`
+- `mtk-ssc-dbg-v2.ko` -> `arch/mips/boot/compressed/dbg.c`, `drivers/gnss/mtk.c`, `drivers/media/platform/ti/vpe/sc.c`
+- `mtk-ssc.ko` -> `drivers/gnss/mtk.c`, `drivers/media/platform/ti/vpe/sc.c`, `drivers/media/platform/ti/vpe/sc.h`
+- `mtk-ssc.ko` -> `drivers/gnss/mtk.c`, `drivers/media/platform/ti/vpe/sc.c`, `drivers/media/platform/ti/vpe/sc.h`
+- `mtk-swpm-dbg-common-v1.ko` -> `arch/arm/mach-at91/pm.c`, `arch/arm/mach-at91/pm.h`, `arch/arm/mach-davinci/common.c`
+- `mtk-swpm-dbg-common-v1.ko` -> `arch/arm/mach-at91/pm.c`, `arch/arm/mach-at91/pm.h`, `arch/arm/mach-davinci/common.c`
+- `mtk-swpm-dbg-v6895.ko` -> `arch/arm/mach-at91/pm.c`, `arch/arm/mach-at91/pm.h`, `arch/arm/mach-davinci/pm.c`
+- `mtk-swpm-dbg-v6895.ko` -> `arch/arm/mach-at91/pm.c`, `arch/arm/mach-at91/pm.h`, `arch/arm/mach-davinci/pm.c`
+- `mtk-swpm.ko` -> `arch/arm/mach-at91/pm.c`, `arch/arm/mach-at91/pm.h`, `arch/arm/mach-davinci/pm.c`
+- `mtk-swpm.ko` -> `arch/arm/mach-at91/pm.c`, `arch/arm/mach-at91/pm.h`, `arch/arm/mach-davinci/pm.c`
+- `mtk-vcodec-common.ko` -> `arch/arm/mach-davinci/common.c`, `arch/arm/mach-davinci/common.h`, `arch/arm/mach-dove/common.c`
+- `mtk-vcodec-common.ko` -> `arch/arm/mach-davinci/common.c`, `arch/arm/mach-davinci/common.h`, `arch/arm/mach-dove/common.c`
+- `mtk-vcodec-dec-v2.ko` -> `arch/arm/mach-omap2/vc.c`, `arch/arm/mach-omap2/vc.h`, `drivers/acpi/ec.c`
+- `mtk-vcodec-dec-v2.ko` -> `arch/arm/mach-omap2/vc.c`, `arch/arm/mach-omap2/vc.h`, `drivers/acpi/ec.c`
+- `mtk-vcodec-enc-v2.ko` -> `arch/arm/mach-omap2/vc.c`, `arch/arm/mach-omap2/vc.h`, `drivers/acpi/ec.c`
+- `mtk-vcodec-enc-v2.ko` -> `arch/arm/mach-omap2/vc.c`, `arch/arm/mach-omap2/vc.h`, `drivers/acpi/ec.c`
+- `mtk-vow.ko` -> `drivers/gnss/mtk.c`, `drivers/misc/mediatek/vow/ver01/vow.c`, `drivers/misc/mediatek/vow/ver01/vow.h`
+- `mtk-vow.ko` -> `drivers/gnss/mtk.c`, `drivers/misc/mediatek/vow/ver01/vow.c`, `drivers/misc/mediatek/vow/ver01/vow.h`
+- `mtk_ccd_remoteproc.ko` -> `arch/arm/mm/proc.c`, `arch/loongarch/kernel/proc.c`, `arch/mips/generic/proc.c`
+- `mtk_ccd_remoteproc.ko` -> `arch/arm/mm/proc.c`, `arch/loongarch/kernel/proc.c`, `arch/mips/generic/proc.c`
+- `mtk_cm_mgr.ko` -> `arch/arm/mach-omap2/cm.h`, `drivers/gnss/mtk.c`, `drivers/gpu/drm/nouveau/include/nvkm/engine/gr.h`
+- `mtk_cm_mgr.ko` -> `arch/arm/mach-omap2/cm.h`, `drivers/gnss/mtk.c`, `drivers/gpu/drm/nouveau/include/nvkm/engine/gr.h`
+- `mtk_core_ctl.ko` -> `arch/arm/mach-highbank/core.h`, `arch/arm/mach-hisi/core.h`, `arch/arm/mach-rockchip/core.h`
+- `mtk_core_ctl.ko` -> `arch/arm/mach-highbank/core.h`, `arch/arm/mach-hisi/core.h`, `arch/arm/mach-rockchip/core.h`
+- `mtk_fpsgo.ko` -> `drivers/gnss/mtk.c`, `drivers/net/phy/mediatek/mtk.h`, `drivers/net/wireless/morsemicro/mm81x/ps.c`
+- `mtk_fpsgo.ko` -> `drivers/gnss/mtk.c`, `drivers/net/phy/mediatek/mtk.h`, `drivers/net/wireless/morsemicro/mm81x/ps.c`
+- `mtk_gpu_hal.ko` -> `drivers/gnss/mtk.c`, `drivers/gpu/drm/nouveau/nvkm/subdev/gsp/rm/gpu.h`, `drivers/misc/mediatek/connectivity/wlan/core/gen4m/include/nic/hal.h`
+- `mtk_gpu_hal.ko` -> `drivers/gnss/mtk.c`, `drivers/gpu/drm/nouveau/nvkm/subdev/gsp/rm/gpu.h`, `drivers/misc/mediatek/connectivity/wlan/core/gen4m/include/nic/hal.h`
+- `mtk_gpu_qos.ko` -> `arch/riscv/include/asm/qos.h`, `arch/riscv/kernel/qos.c`, `arch/um/include/shared/os.h`
+- `mtk_gpu_qos.ko` -> `arch/riscv/include/asm/qos.h`, `arch/riscv/kernel/qos.c`, `arch/um/include/shared/os.h`
+- `mtk_gpufreq_mt6895.ko` -> `arch/powerpc/math-emu/fre.c`, `arch/sh/include/asm/freq.h`, `arch/sh/include/cpu-sh2/cpu/freq.h`
+- `mtk_gpufreq_mt6895.ko` -> `arch/powerpc/math-emu/fre.c`, `arch/sh/include/asm/freq.h`, `arch/sh/include/cpu-sh2/cpu/freq.h`
+- `mtk_gpufreq_wrapper.ko` -> `arch/powerpc/math-emu/fre.c`, `arch/s390/include/asm/ap.h`, `arch/s390/include/asm/trace/ap.h`
+- `mtk_gpufreq_wrapper.ko` -> `arch/powerpc/math-emu/fre.c`, `arch/s390/include/asm/ap.h`, `arch/s390/include/asm/trace/ap.h`
+- `mtk_hcp.ko` -> `drivers/gnss/mtk.c`, `drivers/net/phy/mediatek/mtk.h`, `include/linux/input/mt.h`
+- `mtk_hcp.ko` -> `drivers/gnss/mtk.c`, `drivers/net/phy/mediatek/mtk.h`, `include/linux/input/mt.h`
+- `mtk_heap_debug.ko` -> `arch/alpha/include/asm/bug.h`, `arch/arc/include/asm/bug.h`, `arch/arm/include/asm/bug.h`
+- `mtk_heap_debug.ko` -> `arch/alpha/include/asm/bug.h`, `arch/arc/include/asm/bug.h`, `arch/arm/include/asm/bug.h`
+- `mtk_jpeg.ko` -> `drivers/gnss/mtk.c`, `drivers/media/platform/mediatek/jpeg/mtk_jpeg_core.c`, `drivers/media/platform/mediatek/jpeg/mtk_jpeg_core.h`
+- `mtk_jpeg.ko` -> `drivers/gnss/mtk.c`, `drivers/media/platform/mediatek/jpeg/mtk_jpeg_core.c`, `drivers/media/platform/mediatek/jpeg/mtk_jpeg_core.h`
+- `mtk_perf_common.ko` -> `arch/arm/mach-davinci/common.c`, `arch/arm/mach-davinci/common.h`, `arch/arm/mach-dove/common.c`
+- `mtk_perf_common.ko` -> `arch/arm/mach-davinci/common.c`, `arch/arm/mach-davinci/common.h`, `arch/arm/mach-dove/common.c`
+- `mtk_perf_ioctl.ko` -> `arch/alpha/include/asm/io.h`, `arch/alpha/include/uapi/asm/ioctl.h`, `arch/alpha/kernel/io.c`
+- `mtk_perf_ioctl.ko` -> `arch/alpha/include/asm/io.h`, `arch/alpha/include/uapi/asm/ioctl.h`, `arch/alpha/kernel/io.c`
+- `mtk_qos.ko` -> `arch/riscv/include/asm/qos.h`, `arch/riscv/kernel/qos.c`, `arch/um/include/shared/os.h`
+- `mtk_qos.ko` -> `arch/riscv/include/asm/qos.h`, `arch/riscv/kernel/qos.c`, `arch/um/include/shared/os.h`
+- `mtk_u_ether.ko` -> `arch/mips/include/asm/mach-rc32434/eth.h`, `drivers/gnss/mtk.c`, `drivers/misc/mediatek/usb_rndis/u_ether.c`
+- `mtk_u_ether.ko` -> `arch/mips/include/asm/mach-rc32434/eth.h`, `drivers/gnss/mtk.c`, `drivers/misc/mediatek/usb_rndis/u_ether.c`
+- `mtk_usb_f_rndis.ko` -> `arch/arm/mach-omap1/usb.c`, `arch/arm/mach-omap1/usb.h`, `arch/mips/alchemy/common/usb.c`
+- `mtk_usb_f_rndis.ko` -> `arch/arm/mach-omap1/usb.c`, `arch/arm/mach-omap1/usb.h`, `arch/mips/alchemy/common/usb.c`
+- `nvmem-mt635x-efuse.ko` -> `arch/loongarch/kernel/mem.c`, `arch/loongarch/kvm/vm.c`, `arch/mips/include/asm/mach-loongson2ef/mem.h`
+- `nvmem-mt635x-efuse.ko` -> `arch/loongarch/kernel/mem.c`, `arch/loongarch/kvm/vm.c`, `arch/mips/include/asm/mach-loongson2ef/mem.h`
+- `ocp81373.ko` -> `tools/build/tests/ex/c.c`
+- `ocp81373.ko` -> `tools/build/tests/ex/c.c`
+- `pda_drv_mt6895.ko` -> `drivers/gpu/drm/stm/drv.c`, `drivers/infiniband/sw/rdmavt/pd.c`, `drivers/infiniband/sw/rdmavt/pd.h`
+- `pda_drv_mt6895.ko` -> `drivers/gpu/drm/stm/drv.c`, `drivers/infiniband/sw/rdmavt/pd.c`, `drivers/infiniband/sw/rdmavt/pd.h`
+- `pem_driver.ko` -> `arch/parisc/math-emu/driver.c`, `arch/x86/kernel/cpu/sgx/driver.c`, `arch/x86/kernel/cpu/sgx/driver.h`
+- `pem_driver.ko` -> `arch/parisc/math-emu/driver.c`, `arch/x86/kernel/cpu/sgx/driver.c`, `arch/x86/kernel/cpu/sgx/driver.h`
+- `powerhal_cpu_ctrl.ko` -> `arch/arm/include/asm/cpu.h`, `arch/arm/mach-imx/cpu.c`, `arch/arm/mach-s3c/cpu.c`
+- `powerhal_cpu_ctrl.ko` -> `arch/arm/include/asm/cpu.h`, `arch/arm/mach-imx/cpu.c`, `arch/arm/mach-s3c/cpu.c`
+- `qcom_pm8008-regulator.ko` -> `arch/alpha/include/uapi/asm/reg.h`, `arch/arm/mach-at91/pm.c`, `arch/arm/mach-at91/pm.h`
+- `qcom_pm8008-regulator.ko` -> `arch/alpha/include/uapi/asm/reg.h`, `arch/arm/mach-at91/pm.c`, `arch/arm/mach-at91/pm.h`
+- `rumbas4sw.ko` -> `arch/microblaze/kernel/cpu/mb.c`, `drivers/gpu/drm/nouveau/include/nvkm/engine/sw.h`, `drivers/net/wireless/realtek/rtlwifi/rtl8188ee/sw.c`
+- `rumbas4sw.ko` -> `arch/microblaze/kernel/cpu/mb.c`, `drivers/gpu/drm/nouveau/include/nvkm/engine/sw.h`, `drivers/net/wireless/realtek/rtlwifi/rtl8188ee/sw.c`
+- `sar_power.ko` -> `arch/csky/kernel/power.c`, `arch/mips/alchemy/common/power.c`, `arch/powerpc/platforms/pseries/power.c`
+- `sar_power.ko` -> `arch/csky/kernel/power.c`, `arch/mips/alchemy/common/power.c`, `arch/powerpc/platforms/pseries/power.c`
+- `sarpower_class.ko` -> `arch/csky/kernel/power.c`, `arch/mips/alchemy/common/power.c`, `arch/powerpc/platforms/pseries/power.c`
+- `sarpower_class.ko` -> `arch/csky/kernel/power.c`, `arch/mips/alchemy/common/power.c`, `arch/powerpc/platforms/pseries/power.c`
+- `sec_ese_power.ko` -> `arch/csky/kernel/power.c`, `arch/mips/alchemy/common/power.c`, `arch/powerpc/platforms/pseries/power.c`
+- `sec_ese_power.ko` -> `arch/csky/kernel/power.c`, `arch/mips/alchemy/common/power.c`, `arch/powerpc/platforms/pseries/power.c`
+- `sec_nfc.ko` -> `arch/sh/include/mach-se/mach/se.h`, `drivers/acpi/ec.c`, `drivers/crypto/hisilicon/sec2/sec.h`
+- `sec_nfc.ko` -> `arch/sh/include/mach-se/mach/se.h`, `drivers/acpi/ec.c`, `drivers/crypto/hisilicon/sec2/sec.h`
+- `sensorhub_monitor.ko` -> `arch/mips/include/asm/sn/sn0/hub.h`, `arch/sh/include/mach-se/mach/se.h`, `arch/x86/kernel/cpu/resctrl/monitor.c`
+- `sensorhub_monitor.ko` -> `arch/mips/include/asm/sn/sn0/hub.h`, `arch/sh/include/mach-se/mach/se.h`, `arch/x86/kernel/cpu/resctrl/monitor.c`
+- `sensors_class.ko` -> `arch/sh/include/mach-se/mach/se.h`, `drivers/base/class.c`, `drivers/firmware/arm_scmi/sensors.c`
+- `sensors_class.ko` -> `arch/sh/include/mach-se/mach/se.h`, `drivers/base/class.c`, `drivers/firmware/arm_scmi/sensors.c`
+- `sn100_spi.ko` -> `arch/arm64/kernel/pi/pi.h`, `arch/riscv/kernel/pi/pi.h`, `arch/sh/include/asm/spi.h`
+- `sn100_spi.ko` -> `arch/arm64/kernel/pi/pi.h`, `arch/riscv/kernel/pi/pi.h`, `arch/sh/include/asm/spi.h`
+- `snd-soc-audiodsp-common.ko` -> `arch/alpha/include/asm/io.h`, `arch/alpha/kernel/io.c`, `arch/arc/include/asm/dsp.h`
+- `snd-soc-audiodsp-common.ko` -> `arch/alpha/include/asm/io.h`, `arch/alpha/kernel/io.c`, `arch/arc/include/asm/dsp.h`
+- `snd-soc-aw87xxx.ko` -> `arch/arm/mach-omap1/soc.h`, `arch/arm/mach-omap2/soc.h`, `arch/powerpc/platforms/44x/soc.c`
+- `snd-soc-aw87xxx.ko` -> `arch/arm/mach-omap1/soc.h`, `arch/arm/mach-omap2/soc.h`, `arch/powerpc/platforms/44x/soc.c`
+- `snd-soc-mt6368.ko` -> `arch/arm/mach-omap1/soc.h`, `arch/arm/mach-omap2/soc.h`, `arch/powerpc/platforms/44x/soc.c`
+- `snd-soc-mt6368.ko` -> `arch/arm/mach-omap1/soc.h`, `arch/arm/mach-omap2/soc.h`, `arch/powerpc/platforms/44x/soc.c`
+- `snd-soc-mt6895-afe.ko` -> `arch/arm/mach-omap1/soc.h`, `arch/arm/mach-omap2/soc.h`, `arch/powerpc/platforms/44x/soc.c`
+- `snd-soc-mt6895-afe.ko` -> `arch/arm/mach-omap1/soc.h`, `arch/arm/mach-omap2/soc.h`, `arch/powerpc/platforms/44x/soc.c`
+- `snd-soc-mtk-common.ko` -> `arch/arm/mach-davinci/common.c`, `arch/arm/mach-davinci/common.h`, `arch/arm/mach-dove/common.c`
+- `snd-soc-mtk-common.ko` -> `arch/arm/mach-davinci/common.c`, `arch/arm/mach-davinci/common.h`, `arch/arm/mach-dove/common.c`
+- `snd-soc-mtk-scp-ultra.ko` -> `arch/arm/mach-omap1/soc.h`, `arch/arm/mach-omap2/soc.h`, `arch/powerpc/platforms/44x/soc.c`
+- `snd-soc-mtk-scp-ultra.ko` -> `arch/arm/mach-omap1/soc.h`, `arch/arm/mach-omap2/soc.h`, `arch/powerpc/platforms/44x/soc.c`
+- `snd-soc-rt5512.ko` -> `arch/arm/mach-omap1/soc.h`, `arch/arm/mach-omap2/soc.h`, `arch/powerpc/platforms/44x/soc.c`
+- `snd-soc-rt5512.ko` -> `arch/arm/mach-omap1/soc.h`, `arch/arm/mach-omap2/soc.h`, `arch/powerpc/platforms/44x/soc.c`
+- `snd-soc-sipa-tuning.ko` -> `arch/arm/mach-omap1/soc.h`, `arch/arm/mach-omap2/soc.h`, `arch/powerpc/platforms/44x/soc.c`
+- `snd-soc-sipa-tuning.ko` -> `arch/arm/mach-omap1/soc.h`, `arch/arm/mach-omap2/soc.h`, `arch/powerpc/platforms/44x/soc.c`
+- `snd-soc-sipa.ko` -> `arch/arm/mach-omap1/soc.h`, `arch/arm/mach-omap2/soc.h`, `arch/powerpc/platforms/44x/soc.c`
+- `snd-soc-sipa.ko` -> `arch/arm/mach-omap1/soc.h`, `arch/arm/mach-omap2/soc.h`, `arch/powerpc/platforms/44x/soc.c`
+- `snd-soc-tfa9874.ko` -> `arch/arm/mach-omap1/soc.h`, `arch/arm/mach-omap2/soc.h`, `arch/powerpc/platforms/44x/soc.c`
+- `snd-soc-tfa9874.ko` -> `arch/arm/mach-omap1/soc.h`, `arch/arm/mach-omap2/soc.h`, `arch/powerpc/platforms/44x/soc.c`
+- `sspm_v3.ko` -> `arch/arm/include/asm/hardware/ssp.h`, `arch/arm/mach-at91/pm.c`, `arch/arm/mach-at91/pm.h`
+- `sspm_v3.ko` -> `arch/arm/include/asm/hardware/ssp.h`, `arch/arm/mach-at91/pm.c`, `arch/arm/mach-at91/pm.h`
+- `task_turbo.ko` -> `arch/mips/include/asm/mach-rc32434/rb.h`, `drivers/scsi/isci/task.c`, `drivers/scsi/isci/task.h`
+- `task_turbo.ko` -> `arch/mips/include/asm/mach-rc32434/rb.h`, `drivers/scsi/isci/task.c`, `drivers/scsi/isci/task.h`
+- `trace_mmstat.ko` -> `arch/alpha/include/uapi/asm/stat.h`, `arch/arm/include/uapi/asm/stat.h`, `arch/arm/mm/mm.h`
+- `trace_mmstat.ko` -> `arch/alpha/include/uapi/asm/stat.h`, `arch/arm/include/uapi/asm/stat.h`, `arch/arm/mm/mm.h`
+- `trusted_mem.ko` -> `arch/loongarch/kernel/mem.c`, `arch/mips/include/asm/mach-loongson2ef/mem.h`, `arch/mips/loongson2ef/common/mem.c`
+- `trusted_mem.ko` -> `arch/loongarch/kernel/mem.c`, `arch/mips/include/asm/mach-loongson2ef/mem.h`, `arch/mips/loongson2ef/common/mem.c`
+- `typec_switch.ko` -> `arch/arm/mach-omap1/tc.h`, `arch/arm64/kvm/hyp/include/hyp/switch.h`, `arch/arm64/kvm/hyp/nvhe/switch.c`
+- `typec_switch.ko` -> `arch/arm/mach-omap1/tc.h`, `arch/arm64/kvm/hyp/include/hyp/switch.h`, `arch/arm64/kvm/hyp/nvhe/switch.c`
+- `uload_ind.ko` -> `drivers/net/wireless/broadcom/b43/lo.c`, `drivers/net/wireless/broadcom/b43/lo.h`, `drivers/nvdimm/nd.h`
+- `uload_ind.ko` -> `drivers/net/wireless/broadcom/b43/lo.c`, `drivers/net/wireless/broadcom/b43/lo.h`, `drivers/nvdimm/nd.h`
+- `vdec-fmt.ko` -> `drivers/acpi/ec.c`, `drivers/media/platform/amphion/vdec.c`, `drivers/media/platform/nvidia/tegra-vde/vde.c`
+- `vdec-fmt.ko` -> `drivers/acpi/ec.c`, `drivers/media/platform/amphion/vdec.c`, `drivers/media/platform/nvidia/tegra-vde/vde.c`
+- `vfp_spi.ko` -> `arch/arm/include/asm/vfp.h`, `arch/arm/vfp/vfp.h`, `arch/arm64/kernel/pi/pi.h`
+- `vfp_spi.ko` -> `arch/arm/include/asm/vfp.h`, `arch/arm/vfp/vfp.h`, `arch/arm64/kernel/pi/pi.h`
+- `vivo-audio-ktv.ko` -> `arch/alpha/include/asm/io.h`, `arch/alpha/kernel/io.c`, `arch/arc/include/asm/io.h`
+- `vivo-audio-ktv.ko` -> `arch/alpha/include/asm/io.h`, `arch/alpha/kernel/io.c`, `arch/arc/include/asm/io.h`
+- `vivo-codec-common-node.ko` -> `arch/arm/mach-davinci/common.c`, `arch/arm/mach-davinci/common.h`, `arch/arm/mach-dove/common.c`
+- `vivo-codec-common-node.ko` -> `arch/arm/mach-davinci/common.c`, `arch/arm/mach-davinci/common.h`, `arch/arm/mach-dove/common.c`
+- `vivo_mb.ko` -> `arch/microblaze/kernel/cpu/mb.c`, `drivers/gpu/drm/amd/amdgpu/vi.c`, `drivers/gpu/drm/amd/amdgpu/vi.h`
+- `vivo_mb.ko` -> `arch/microblaze/kernel/cpu/mb.c`, `drivers/gpu/drm/amd/amdgpu/vi.c`, `drivers/gpu/drm/amd/amdgpu/vi.h`
+- `vivo_soc_codec.ko` -> `arch/arm/mach-omap1/soc.h`, `arch/arm/mach-omap2/soc.h`, `arch/powerpc/platforms/44x/soc.c`
+- `vivo_soc_codec.ko` -> `arch/arm/mach-omap1/soc.h`, `arch/arm/mach-omap2/soc.h`, `arch/powerpc/platforms/44x/soc.c`
+- `vivo_ts.ko` -> `drivers/gpu/drm/amd/amdgpu/vi.c`, `drivers/gpu/drm/amd/amdgpu/vi.h`, `drivers/staging/media/tegra-video/vi.c`
+- `vivo_ts.ko` -> `drivers/gpu/drm/amd/amdgpu/vi.c`, `drivers/gpu/drm/amd/amdgpu/vi.h`, `drivers/staging/media/tegra-video/vi.c`
+- `vsen_sensorhub.ko` -> `arch/mips/include/asm/sn/sn0/hub.h`, `arch/sh/include/mach-se/mach/se.h`, `drivers/gpu/drm/tegra/hub.c`
+- `vsen_sensorhub.ko` -> `arch/mips/include/asm/sn/sn0/hub.h`, `arch/sh/include/mach-se/mach/se.h`, `drivers/gpu/drm/tegra/hub.c`
+- `wlan_drv_gen4m_6895.ko` -> `drivers/gpu/drm/stm/drv.c`, `drivers/mtd/ubi/wl.c`, `drivers/mtd/ubi/wl.h`
+- `wlan_drv_gen4m_6895.ko` -> `drivers/gpu/drm/stm/drv.c`, `drivers/mtd/ubi/wl.c`, `drivers/mtd/ubi/wl.h`
+- `wmt_chrdev_wifi_connac2.ko` -> `arch/x86/kernel/cpu/mtrr/if.c`, `drivers/acpi/ac.c`, `drivers/gpu/drm/nouveau/include/nvif/conn.h`
+- `wmt_chrdev_wifi_connac2.ko` -> `arch/x86/kernel/cpu/mtrr/if.c`, `drivers/acpi/ac.c`, `drivers/gpu/drm/nouveau/include/nvif/conn.h`
+- `zram.ko` -> `drivers/block/zram/zram_drv.c`, `drivers/block/zram/zram_drv.h`, `drivers/block/zram/zram_ioctl.c`
+- `zram.ko` -> `drivers/block/zram/zram_drv.c`, `drivers/block/zram/zram_drv.h`, `drivers/block/zram/zram_ioctl.c`
+
+## 未命中（可能 vivo 私有，需重写或找上游）
+
+- `frs.ko`
+- `frs.ko`
+- `gf3956.ko`
+- `gf3956.ko`
+- `gf9578.ko`
+- `gf9578.ko`
+- `gt9772h.ko`
+- `gt9772h.ko`
+- `gt9896s.ko`
+- `gt9896s.ko`
+- `met.ko`
+- `met.ko`
+- `sn100.ko`
+- `sn100.ko`
+- `tmf8801.ko`
+- `tmf8801.ko`
