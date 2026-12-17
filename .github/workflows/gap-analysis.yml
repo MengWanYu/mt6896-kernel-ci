@@ -1,0 +1,58 @@
+name: gap-analysis
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/gap-analysis.yml"
+      - "tools/gap.py"
+
+permissions:
+  contents: read
+
+jobs:
+  gap:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 取上游 7.3 的 devicetree bindings
+        run: |
+          set -e
+          git clone -q --filter=blob:none --no-checkout --depth 1 --branch v7.3 \
+            https://github.com/torvalds/linux linux-upstream
+          cd linux-upstream
+          git sparse-checkout init --cone
+          git sparse-checkout set Documentation/devicetree/bindings
+          git checkout -q
+          cd ..
+          echo "bindings 文件数: $(find linux-upstream/Documentation/devicetree/bindings -type f | wc -l)"
+
+      - name: 取 xaga 板级 DTS
+        run: |
+          set -e
+          git clone -q --filter=blob:none --no-checkout --depth 1 -b android18-7.3 \
+            https://github.com/xaga-android18-7-3-devs/android_kernel_xiaomi_mt6895-android18-7.3 xaga
+          cd xaga
+          git sparse-checkout init --cone
+          git sparse-checkout set arch/arm64/boot/dts/vendor
+          git checkout -q
+          cd ..
+
+      - name: 逐个 compatible 查主线支持情况
+        run: |
+          set -e
+          python3 tools/gap.py dts/z8/z8-overlay.dts \
+            xaga/arch/arm64/boot/dts/vendor \
+            linux-upstream/Documentation/devicetree/bindings \
+            upstream-gap.md
+          cat upstream-gap.md | head -60
+
+      - name: 上传
+        uses: actions/upload-artifact@v4
+        with:
+          name: upstream-gap
+          path: upstream-gap.md
+          retention-days: 30
