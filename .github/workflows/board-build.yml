@@ -1,0 +1,81 @@
+name: board-build
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/board-build.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 安装 dtc 与交叉 gcc
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq device-tree-compiler gcc-aarch64-linux-gnu
+
+      - name: 稀疏取 xaga 工程的 DTS 与 include
+        run: |
+          set -e
+          git clone -q --filter=blob:none --no-checkout --depth 1 \
+            -b android18-7.3 \
+            https://github.com/xaga-android18-7-3-devs/android_kernel_xiaomi_mt6895-android18-7.3 \
+            xaga
+          cd xaga
+          git sparse-checkout init --cone
+          git sparse-checkout set arch/arm64/boot/dts/vendor include
+          git checkout -q
+          cd ..
+          echo "DTS: $(find xaga/arch/arm64/boot/dts/vendor -name '*.dts*' | wc -l) 个"
+          ls xaga/arch/arm64/boot/dts/vendor/mediatek/ | grep -E "xaga|mt6895" | head
+
+      - name: 以 xaga.dts 为骨架生成 Z8 板级文件
+        run: |
+          set -e
+          SRC=xaga/arch/arm64/boot/dts/vendor/mediatek
+          sed -e 's/model = "xaga"/model = "PD2314"/' \
+              -e 's/mediatek,xaga/mediatek,PD2314/' \
+              "$SRC/xaga.dts" > "$SRC/z8-board.dts"
+          echo "=== 生成的 z8-board.dts 头部 ==="
+          head -20 "$SRC/z8-board.dts"
+          echo "=== 与 xaga.dts 的差异行数 ==="
+          diff "$SRC/xaga.dts" "$SRC/z8-board.dts" | wc -l
+
+      - name: 预处理 + 编译成 DTB
+        run: |
+          set -e
+          SRC=xaga/arch/arm64/boot/dts/vendor/mediatek
+          aarch64-linux-gnu-gcc -E -P -x assembler-with-cpp \
+            -I xaga/include -I "$SRC" -I xaga/arch/arm64/boot/dts \
+            -undef -D__DTS__ "$SRC/z8-board.dts" -o /tmp/z8-board.dts.pre
+          echo "预处理后行数: $(wc -l < /tmp/z8-board.dts.pre)"
+          dtc -I dts -O dtb -o z8-board.dtb /tmp/z8-board.dts.pre 2>&1 | tail -20 || true
+          ls -l z8-board.dtb 2>/dev/null || echo "DTB 未生成"
+
+      - name: 校验 DTB
+        run: |
+          if [ -f z8-board.dtb ]; then
+            dtc -I dtb -O dts z8-board.dtb 2>/dev/null | head -8
+            echo "=== model / compatible ==="
+            dtc -I dtb -O dts z8-board.dtb 2>/dev/null | grep -E "model|compatible" | head -5
+          else
+            echo "无产物，需修预处理/include 路径"; exit 1
+          fi
+
+      - name: 上传
+        uses: actions/upload-artifact@v4
+        with:
+          name: z8-board-dtb
+          path: |
+            z8-board.dtb
+            /tmp/z8-board.dts.pre
+          if-no-files-found: warn
+          retention-days: 30
