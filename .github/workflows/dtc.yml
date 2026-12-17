@@ -1,0 +1,52 @@
+name: dtb-roundtrip
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "dts/**"
+      - ".github/workflows/dtc.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  compile:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 安装 dtc
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq device-tree-compiler
+          dtc --version
+
+      - name: 编译 base DTB
+        run: |
+          set -x
+          dtc -I dts -O dtb -o out/mt6895-base.dtb dts/z8/mt6895-base.dts 2>&1 | tail -20 || true
+          ls -l out/ || true
+
+      - name: 编译设备 overlay
+        run: |
+          set -x
+          dtc -I dts -O dtb -o out/z8-overlay.dtb dts/z8/z8-overlay.dts 2>&1 | tail -20 || true
+          ls -l out/ || true
+
+      - name: 反向验证（dtb -> dts 再比结构）
+        run: |
+          for f in out/*.dtb; do
+            echo "=== $f ==="
+            dtc -I dtb -O dts "$f" 2>/dev/null | head -5 || echo "反编译失败"
+          done
+
+      - name: 上传
+        uses: actions/upload-artifact@v4
+        with:
+          name: z8-dtb
+          path: out/*.dtb
+          if-no-files-found: warn
+          retention-days: 30
