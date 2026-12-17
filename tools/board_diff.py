@@ -48,6 +48,33 @@ def nodes_of_dir(path):
     return acc, files
 
 
+
+COMPAT_RE = re.compile(r'compatible\s*=\s*"([^"]+)"')
+
+
+def compats_of_text(text):
+    out = set()
+    for m in COMPAT_RE.finditer(text):
+        out.add(m.group(1))
+    return out
+
+
+def compats_of_dir(path):
+    acc = defaultdict(set)
+    for root, dirs, names in os.walk(path):
+        for n in names:
+            if not n.endswith((".dts", ".dtsi")):
+                continue
+            p = os.path.join(root, n)
+            try:
+                text = open(p, encoding="utf-8", errors="replace").read()
+            except OSError:
+                continue
+            for c in compats_of_text(text):
+                acc[c].add(os.path.relpath(p, path))
+    return acc
+
+
 def main():
     if len(sys.argv) < 4:
         print(__doc__)
