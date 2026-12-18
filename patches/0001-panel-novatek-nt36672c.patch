@@ -1,22 +1,447 @@
-drm/panel: novatek-nt36672e: add iQOO Z8 nt36672c 120Hz variant
+drm/panel: novatek-nt36672e: add iQOO Z8 nt36672c variant with real init sequence
 
-Add a second panel descriptor for the Novatek NT36672C panel found on the
-iQOO Z8 (PD2314), running 1080x2400 at 120Hz in video mode. The init
-sequence is shared with NT36672E until a Z8-specific capture is available.
+Adds a second panel descriptor for the Novatek NT36672C panel found on the
+iQOO Z8 (PD2314), 1080x2400 @ 120Hz in video mode.
+
+The 388-command init sequence was extracted verbatim from the vendor module
+panel_hx_nt36672c_vdo_pd2314.ko (symbol init_setting_fhd_120hz, 78,189 bytes,
+201-byte stride, first byte = payload length, payload[0] = DCS command).
+Suspend and 60/90Hz switch sequences are included as well.
 
 ---
 --- a/drivers/gpu/drm/panel/panel-novatek-nt36672e.c
 +++ b/drivers/gpu/drm/panel/panel-novatek-nt36672e.c
-@@ -480,6 +480,28 @@
- 	.flags = 0,
+@@ -357,6 +357,420 @@
+ 	mipi_dsi_dcs_write_seq_multi(ctx, 0x55, 0x01);
+ }
+ 
++
++/* ==== 以下由 Z8 实机模块提取（panel_hx_nt36672c_vdo_pd2314.ko）==== */
++static void nt36672c_z8_init(struct mipi_dsi_multi_context *ctx)
++{
++	mipi_dsi_dcs_write_seq_multi(ctx, 0xff, 0x10);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0xfb, 0x01);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0xb0, 0x00);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0xc1, 0x89, 0x28, 0x00, 0x0c, 0x00, 0xaa, 0x02, 0x0e, 0x00, 0x43, 0x00, 0x07, 0x08, 0xbb, 0x08, 0x7a);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0xc2, 0x1b, 0xa0);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0xff, 0x20);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0xfb, 0x01);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x01, 0x66);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x06, 0x64);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x07, 0x28);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x17, 0x66);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x1b, 0x01);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x1f, 0x03);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x20, 0x03);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x2f, 0x83);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x5c, 0x90);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x5e, 0x96);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x69, 0xd0);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x95, 0xd1);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x96, 0xd1);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0xf2, 0x66);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0xf3, 0x54);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0xf4, 0x66);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0xf5, 0x54);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0xf6, 0x66);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0xf7, 0x54);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0xf8, 0x66);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0xf9, 0x54);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0xff, 0x21);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0xfb, 0x01);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0xff, 0x23);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0xfb, 0x01);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x00, 0x60);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x07, 0x20);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x08, 0x07);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x09, 0x04);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0xff, 0x24);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0xfb, 0x01);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x00, 0x26);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x01, 0x13);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x02, 0x27);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x03, 0x15);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x04, 0x28);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x05, 0x17);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x07, 0x24);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x08, 0x24);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x0a, 0x22);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x0c, 0x0f);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x0e, 0x01);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x10, 0x2d);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x11, 0x2f);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x12, 0x31);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x13, 0x33);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x15, 0x0b);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x17, 0x0c);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x18, 0x26);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x19, 0x13);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x1a, 0x27);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x1b, 0x15);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x1c, 0x28);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x1d, 0x17);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x1f, 0x24);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x20, 0x24);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x22, 0x22);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x24, 0x0f);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x26, 0x01);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x28, 0x2c);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x29, 0x2e);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x2a, 0x30);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x2b, 0x32);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x2f, 0x0b);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x31, 0x0c);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x32, 0x09);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x33, 0x03);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x34, 0x03);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x36, 0x36);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x4d, 0x02);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x4e, 0x33);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x4f, 0x33);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x53, 0x33);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x77, 0x80);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x79, 0x22);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x7a, 0x03);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x7b, 0x8e);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x7d, 0x03);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x80, 0x03);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x81, 0x03);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x82, 0x13);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x84, 0x31);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x85, 0x13);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x86, 0x22);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x87, 0x31);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x90, 0x13);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x92, 0x31);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x93, 0x13);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x94, 0x22);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x95, 0x31);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x9c, 0xf4);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x9d, 0x01);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0xa0, 0x0e);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0xa2, 0x0e);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0xa3, 0x03);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0xa4, 0x03);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0xa5, 0x03);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0xc4, 0x80);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0xc6, 0xc0);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0xc9, 0x00);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0xcc, 0x80);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0xd9, 0x80);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0xe9, 0x03);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0xff, 0x25);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0xfb, 0x01);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x0f, 0x1b);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x18, 0x20);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x19, 0xe4);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x20, 0x00);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x21, 0x40);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x63, 0x8f);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x66, 0x5d);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x67, 0x16);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x68, 0x50);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x69, 0x10);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x6b, 0x00);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x70, 0xe5);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x71, 0x6d);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x77, 0x62);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x7e, 0x2d);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x84, 0x78);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x85, 0x75);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x8d, 0x04);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0xc1, 0xa9);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0xc2, 0x5a);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0xc3, 0x07);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0xc4, 0x11);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0xc6, 0x11);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0xf0, 0x05);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0xf1, 0x14);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0xff, 0x26);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0xfb, 0x01);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x00, 0x10);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x01, 0xf3);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x03, 0x00);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x04, 0xf3);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x05, 0x08);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x06, 0x11);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x08, 0x11);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x14, 0x06);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x15, 0x01);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x74, 0xaf);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x81, 0x0e);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x83, 0x03);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x84, 0x02);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x85, 0x01);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x86, 0x02);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x87, 0x01);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x88, 0x02);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x8a, 0x1a);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x8b, 0x11);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x8c, 0x24);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x8e, 0x42);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x8f, 0x11);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x90, 0x11);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x91, 0x11);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x99, 0x21);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x9a, 0x80);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x9b, 0x04);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x9c, 0x00);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x9d, 0x00);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x9e, 0x00);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0xff, 0x27);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0xfb, 0x01);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x01, 0x54);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x20, 0x81);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x21, 0x70);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x25, 0x81);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x26, 0x9b);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x6e, 0x12);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x6f, 0x00);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x70, 0x00);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x71, 0x00);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x72, 0x00);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x73, 0x76);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x74, 0x10);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x75, 0x32);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x76, 0x54);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x77, 0x00);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x7d, 0x09);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x7e, 0x57);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x80, 0x27);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x82, 0x09);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x83, 0x57);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x88, 0x03);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x89, 0x03);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0xe3, 0x01);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0xe4, 0xeb);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0xe5, 0x02);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0xe6, 0xe0);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0xe9, 0x02);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0xea, 0x24);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0xeb, 0x03);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0xec, 0x36);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0xff, 0x2a);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0xfb, 0x01);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x00, 0x91);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x03, 0x20);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x07, 0x46);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x0a, 0x70);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x0d, 0x40);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x0e, 0x02);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x11, 0xee);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x15, 0x0f);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x16, 0x3b);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x19, 0x0f);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x1a, 0x0f);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x1b, 0x12);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x1d, 0x30);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x1e, 0x37);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x1f, 0x43);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x20, 0x37);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x28, 0xde);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x29, 0x1f);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x2a, 0xff);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x2d, 0x05);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x2f, 0x06);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x30, 0x1e);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x31, 0x8b);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x33, 0x1e);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x34, 0xe0);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x35, 0x45);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x36, 0xcb);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x37, 0xd9);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x38, 0x4b);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x39, 0xc5);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x3a, 0x1e);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x45, 0x0d);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x46, 0x40);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x47, 0x03);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x4a, 0xaa);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x4e, 0x0f);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x4f, 0x3b);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x52, 0x0f);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x53, 0x0f);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x54, 0x12);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x56, 0x30);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x57, 0x48);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x58, 0x54);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x59, 0x48);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x60, 0x80);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x61, 0xa5);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x62, 0x19);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x63, 0xdd);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x64, 0x01);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x65, 0x04);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x66, 0x05);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x67, 0x1a);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x68, 0x64);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x6a, 0xe6);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x6b, 0xa7);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x6c, 0x35);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x6d, 0xc9);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x6e, 0xa2);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x6f, 0x39);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x70, 0xc5);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x71, 0x1a);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x7a, 0x13);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x7b, 0x40);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x7c, 0x04);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x7f, 0x77);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x83, 0x0f);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x84, 0x3b);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x87, 0x0f);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x88, 0x0f);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x89, 0x12);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x8b, 0x30);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x8c, 0x6e);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x8d, 0x78);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x8e, 0x6e);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x95, 0x80);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x96, 0x61);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x97, 0x0c);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x98, 0xb3);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x9a, 0x03);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x9b, 0x04);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x9c, 0x14);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x9d, 0x37);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x9f, 0x1f);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0xa0, 0x63);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0xa2, 0x23);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0xa3, 0x80);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0xa4, 0x5f);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0xa5, 0x26);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0xa6, 0x7d);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0xa7, 0x14);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0xff, 0x2c);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0xfb, 0x01);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x03, 0x12);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x04, 0x12);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x05, 0x12);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x0e, 0x47);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x17, 0x41);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x18, 0x41);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x19, 0x41);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x2d, 0xaf);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x2f, 0x10);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x30, 0xf3);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x32, 0x00);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x33, 0xf3);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x35, 0x16);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x37, 0x16);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x4d, 0x12);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x4e, 0x04);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x4f, 0x06);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x56, 0x1d);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x58, 0x1d);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x59, 0x1d);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x62, 0x6b);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x6b, 0x68);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x6c, 0x68);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x6d, 0x68);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x80, 0xaf);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x81, 0x10);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x82, 0xf3);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x84, 0x00);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x85, 0xf3);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x87, 0x1f);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x89, 0x1f);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x9d, 0x1d);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x9e, 0x04);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x9f, 0x0b);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0xff, 0xe0);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0xfb, 0x01);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x35, 0x82);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0xff, 0xf0);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0xfb, 0x01);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x1c, 0x01);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x33, 0x01);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x35, 0x10);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x5a, 0x00);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0xff, 0xd0);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0xfb, 0x01);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x53, 0x22);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x54, 0x02);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0xff, 0xc0);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0xfb, 0x01);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x9c, 0x11);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x9d, 0x11);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0xff, 0x2b);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0xfb, 0x01);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0xb7, 0x25);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0xb8, 0x1a);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0xc0, 0x01);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0xff, 0x20);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0xfb, 0x01);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0xb0, 0x00, 0x00, 0x00, 0x24, 0x00, 0x58, 0x00, 0x7a, 0x00, 0x98, 0x00, 0xb0, 0x00, 0xc1, 0x00, 0xd6);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0xb1, 0x00, 0xe7, 0x01, 0x1f, 0x01, 0x4b, 0x01, 0x88, 0x01, 0xb8, 0x01, 0xfe, 0x02, 0x37, 0x02, 0x39);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0xb2, 0x02, 0x6f, 0x02, 0xaa, 0x02, 0xd0, 0x03, 0x04, 0x03, 0x25, 0x03, 0x4b, 0x03, 0x5a, 0x03, 0x66);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0xb3, 0x03, 0x75, 0x03, 0x88, 0x03, 0x9f, 0x03, 0xb2, 0x03, 0xd0, 0x03, 0xd9, 0x00, 0x00);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0xb4, 0x00, 0x28, 0x00, 0x44, 0x00, 0x88, 0x00, 0x97, 0x00, 0xaf, 0x00, 0xc3, 0x00, 0xd9, 0x00, 0xe8);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0xb5, 0x00, 0xf7, 0x01, 0x2a, 0x01, 0x4e, 0x01, 0x8b, 0x01, 0xb8, 0x01, 0xfd, 0x02, 0x35, 0x02, 0x37);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0xb6, 0x02, 0x6c, 0x02, 0xa8, 0x02, 0xce, 0x03, 0x02, 0x03, 0x22, 0x03, 0x48, 0x03, 0x56, 0x03, 0x62);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0xb7, 0x03, 0x76, 0x03, 0x88, 0x03, 0x9a, 0x03, 0xb0, 0x03, 0xd1, 0x03, 0xd9, 0x00, 0x00);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0xb8, 0x00, 0x90, 0x00, 0x9d, 0x00, 0xb7, 0x00, 0xcc, 0x00, 0xe0, 0x00, 0xf1, 0x00, 0xfc, 0x01, 0x0c);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0xb9, 0x01, 0x1a, 0x01, 0x45, 0x01, 0x6a, 0x01, 0xa1, 0x01, 0xcb, 0x02, 0x0c, 0x02, 0x41, 0x02, 0x43);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0xba, 0x02, 0x76, 0x02, 0xb0, 0x02, 0xd6, 0x03, 0x0d, 0x03, 0x2c, 0x03, 0x4e, 0x03, 0x5c, 0x03, 0x6c);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0xbb, 0x03, 0x78, 0x03, 0x8a, 0x03, 0xa0, 0x03, 0xc2, 0x03, 0xd2, 0x03, 0xd9, 0x00, 0x00);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0xff, 0x21);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0xfb, 0x01);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0xb0, 0x00, 0x00, 0x00, 0x24, 0x00, 0x58, 0x00, 0x7a, 0x00, 0x98, 0x00, 0xb0, 0x00, 0xc1, 0x00, 0xd6);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0xb1, 0x00, 0xe7, 0x01, 0x1f, 0x01, 0x4b, 0x01, 0x88, 0x01, 0xb8, 0x01, 0xfe, 0x02, 0x37, 0x02, 0x39);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0xb2, 0x02, 0x6f, 0x02, 0xaa, 0x02, 0xd0, 0x03, 0x04, 0x03, 0x25, 0x03, 0x4b, 0x03, 0x5a, 0x03, 0x66);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0xb3, 0x03, 0x75, 0x03, 0x88, 0x03, 0x9f, 0x03, 0xb2, 0x03, 0xd0, 0x03, 0xd9, 0x00, 0x00);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0xb4, 0x00, 0x28, 0x00, 0x44, 0x00, 0x88, 0x00, 0x97, 0x00, 0xaf, 0x00, 0xc3, 0x00, 0xd9, 0x00, 0xe8);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0xb5, 0x00, 0xf7, 0x01, 0x2a, 0x01, 0x4e, 0x01, 0x8b, 0x01, 0xb8, 0x01, 0xfd, 0x02, 0x35, 0x02, 0x37);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0xb6, 0x02, 0x6c, 0x02, 0xa8, 0x02, 0xce, 0x03, 0x02, 0x03, 0x22, 0x03, 0x48, 0x03, 0x56, 0x03, 0x62);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0xb7, 0x03, 0x76, 0x03, 0x88, 0x03, 0x9a, 0x03, 0xb0, 0x03, 0xd1, 0x03, 0xd9, 0x00, 0x00);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0xb8, 0x00, 0x90, 0x00, 0x9d, 0x00, 0xb7, 0x00, 0xcc, 0x00, 0xe0, 0x00, 0xf1, 0x00, 0xfc, 0x01, 0x0c);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0xb9, 0x01, 0x1a, 0x01, 0x45, 0x01, 0x6a, 0x01, 0xa1, 0x01, 0xcb, 0x02, 0x0c, 0x02, 0x41, 0x02, 0x43);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0xba, 0x02, 0x76, 0x02, 0xb0, 0x02, 0xd6, 0x03, 0x0d, 0x03, 0x2c, 0x03, 0x4e, 0x03, 0x5c, 0x03, 0x6c);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0xbb, 0x03, 0x78, 0x03, 0x8a, 0x03, 0xa0, 0x03, 0xc2, 0x03, 0xd2, 0x03, 0xd9, 0x00, 0x00);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0xff, 0x20);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0xfb, 0x01);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x44, 0x22);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0xff, 0x10);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0xfb, 0x01);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x51, 0x0f, 0xff);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x53, 0x2c);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x11, 0x00);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x29, 0x00);
++}
++static void nt36672c_z8_suspend(struct mipi_dsi_multi_context *ctx)
++{
++	mipi_dsi_dcs_write_seq_multi(ctx, 0xff, 0x10);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0xfb, 0x01);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x28, 0x00);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x10, 0x00);
++}
++static void nt36672c_z8_fps_90(struct mipi_dsi_multi_context *ctx)
++{
++	mipi_dsi_dcs_write_seq_multi(ctx, 0xff, 0x25);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0xfb, 0x01);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x18, 0x21);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0xff, 0x10);
++}
++static void nt36672c_z8_fps_60(struct mipi_dsi_multi_context *ctx)
++{
++	mipi_dsi_dcs_write_seq_multi(ctx, 0xff, 0x25);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0xfb, 0x01);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0x18, 0x22);
++	mipi_dsi_dcs_write_seq_multi(ctx, 0xff, 0x10);
++}
+ static int nt36672e_power_on(struct nt36672e_panel *ctx)
+ {
+ 	struct mipi_dsi_device *dsi = ctx->dsi;
+@@ -491,6 +905,39 @@
+ 	.init_sequence = nt36672e_1080x2408_60hz_init,
  };
  
 +
 +/*
-+ * iQOO Z8 (PD2314) uses a Novatek NT36672C panel at 1080x2400 @ 120Hz.
-+ * Timings are a first approximation derived from the vendor DT string
-+ * "PD2314,hx,nt36672c,vdo,120hz"; the init sequence is still the NT36672E
-+ * one until a Z8 capture is available.
++ * iQOO Z8 (PD2314) panel: Novatek NT36672C, 1080x2400 @ 120Hz, video mode.
++ * Timing values are a first approximation (the vendor display_mode table is
++ * still to be decoded); the init sequence below is extracted verbatim from
++ * the vendor module, so the panel should come up.
 + */
 +static const struct drm_display_mode nt36672c_z8_1080x2400_120hz = {
 +	.name = "1080x2400@120",
@@ -33,13 +458,6 @@ sequence is shared with NT36672E until a Z8-specific capture is available.
 +	.type = DRM_MODE_TYPE_DRIVER | DRM_MODE_TYPE_PREFERRED,
 +};
 +
- static const struct panel_desc nt36672e_panel_desc = {
- 	.display_mode = &nt36672e_1080x2408_60hz,
- 	.width_mm = 74,
-@@ -491,6 +513,17 @@
- 	.init_sequence = nt36672e_1080x2408_60hz_init,
- };
- 
 +static const struct panel_desc nt36672c_z8_panel_desc = {
 +	.display_mode = &nt36672c_z8_1080x2400_120hz,
 +	.width_mm = 74,
@@ -48,13 +466,13 @@ sequence is shared with NT36672E until a Z8-specific capture is available.
 +	.format = MIPI_DSI_FMT_RGB888,
 +	.lanes = 4,
 +	.panel_name = "nt36672c z8 panel",
-+	.init_sequence = nt36672e_1080x2408_60hz_init,
++	.init_sequence = nt36672c_z8_init,
 +};
 +
  static int nt36672e_panel_get_modes(struct drm_panel *panel, struct drm_connector *connector)
  {
  	struct nt36672e_panel *ctx = to_nt36672e_panel(panel);
-@@ -588,6 +621,10 @@
+@@ -588,6 +1035,10 @@
  	{
  		.compatible = "novatek,nt36672e",
  		.data = &nt36672e_panel_desc,
