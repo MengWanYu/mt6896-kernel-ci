@@ -114,6 +114,12 @@ def main():
         return 2
     src, dst = sys.argv[1], sys.argv[2]
 
+    extra = [a.split("=", 1)[1] for a in sys.argv if a.startswith("--drop=")]
+    if extra:
+        global DROP
+        DROP = tuple(DROP) + tuple(x.strip() for x in extra[0].split(",") if x.strip())
+        print("扩展删除名单:", DROP)
+
     img = open(src, "rb").read()
     h = parse_header(img)
     page = h["page"]
