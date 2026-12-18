@@ -81,3 +81,26 @@ python tools/panel_init_extract.py \
 # 云端编译验证
 gh workflow run z8-build.yml
 ```
+
+
+## 7. 真实时序：离线拿不到（已验证）
+
+原计划从模块里解出 `display_mode`（600 字节）的真实时序，实测结论是**不可能离线拿到**：
+
+| 符号 | 大小 | 非零字节 | 结论 |
+|---|---:|---:|---|
+| `display_mode` | 600 | **0（0.0%）** | 在 `.bss` 里，**运行时才填充**，静态是空的 |
+| `ext_params` | 302,040 | 370（0.1%） | 同样是运行时结构 |
+
+也就是说 MTK 的面板参数不是编译期常量表，而是 probe 时从 DT / 计算得来。
+
+DT 侧也查了：`z8-overlay.dts` 里只有 i2c 的 `clock-frequency`，**没有任何 hdisplay/vdisplay/porch/timing 属性**。
+
+所以 120Hz 的真实时序只有三个来源：
+
+1. **真机运行态**：`/sys/class/drm/card0-*/modes` 或 MTK 的 `debugfs` DSI 节点
+2. vivo 的源码（不存在）
+3. 实测（示波器 / 逐参数试）
+
+**当前驱动里 1080x2400@120Hz 的 porch/clock 是估算值**，存在风险：可能点不亮，或亮但有条纹/偏移。
+这一项必须上机后才能定。
