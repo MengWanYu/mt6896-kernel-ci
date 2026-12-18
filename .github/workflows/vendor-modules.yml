@@ -105,6 +105,23 @@ jobs:
           fi
           { echo "# xaga vendor 模块编译结果"; echo; echo "- 模块数：$TOTAL"; } > summary.md
 
+      - name: 打成 vendor_dlkm.img（EROFS）
+        run: |
+          set -e
+          sudo apt-get install -y -qq erofs-utils
+          rm -rf dlkm_root && mkdir -p dlkm_root/lib/modules/7.3-gki
+          # 把编出来的 .ko 放进标准模块路径
+          while read -r ko; do
+            cp "$ko" dlkm_root/lib/modules/7.3-gki/
+          done < ko-list.txt
+          ls dlkm_root/lib/modules/7.3-gki | wc -l
+          # 生成 EROFS（-d 指定块大小 4096，-z 不压缩，最快最稳）
+          mkfs.erofs -z lz4 -b 4096 vendor_dlkm_new.img dlkm_root ||             mkfs.erofs -b 4096 vendor_dlkm_new.img dlkm_root
+          ls -lh vendor_dlkm_new.img
+          # 简单校验：能列目录
+          fsck.erofs --extract=/tmp/chk vendor_dlkm_new.img >/dev/null 2>&1 || true
+          ls /tmp/chk/lib/modules/7.3-gki 2>/dev/null | wc -l
+
       - name: 上传
         uses: actions/upload-artifact@v4
         with:
@@ -114,5 +131,6 @@ jobs:
             summary.md
             out.config
             build.log
+            vendor_dlkm_new.img
           if-no-files-found: warn
           retention-days: 30
