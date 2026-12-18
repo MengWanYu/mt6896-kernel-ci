@@ -72,9 +72,9 @@ jobs:
 
       - name: 编译模块
         run: |
-          set -e
+          set -e -o pipefail
           make -C src O="$PWD/out" -j"$(nproc)" $COMMON \
-            KCONFIG_CONFIG="$PWD/out.config" modules 2>&1 | tail -40
+            KCONFIG_CONFIG="$PWD/out.config" modules 2>&1 | tail -60
 
       - name: 统计产物
         run: |
