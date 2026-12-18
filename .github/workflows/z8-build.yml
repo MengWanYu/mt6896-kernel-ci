@@ -100,6 +100,16 @@ jobs:
           grep -q "^CONFIG_DRM_PANEL_NOVATEK_NT36672E=y" out.config && echo "✅ 面板驱动已启用"
           grep -q "^CONFIG_BATTERY_BQ27XXX=y" out.config && echo "✅ bq27xxx 已启用"
 
+      - name: 用 stock boot.img 重打包出可刷镜像
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          gh release download z8-images --repo "$GITHUB_REPOSITORY"             --pattern "boot.img" --dir . --clobber
+          ls -lh boot.img out/arch/arm64/boot/Image.gz
+          python3 tools/repack_boot.py boot.img out/arch/arm64/boot/Image.gz boot_z8.img
+          ls -lh boot_z8.img
+
       - name: 上传
         uses: actions/upload-artifact@v4
         with:
@@ -110,5 +120,6 @@ jobs:
             out/System.map
             out.config
             out/include/config/kernel.release
+            boot_z8.img
           if-no-files-found: warn
           retention-days: 30
