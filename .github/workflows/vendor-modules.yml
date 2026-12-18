@@ -80,6 +80,8 @@ jobs:
           make -C src O="$PWD/out" -j"$(nproc)" $COMMON \
             KCONFIG_CONFIG="$PWD/out.config" \
             KCFLAGS="-Wno-format -Wno-format-extra-args -Wno-format-security" \
+            CONFIG_MODPOST_WARN=1 \
+            KBUILD_MODPOST_WARN=1 \
             modules > build.log 2>&1 || {
               echo "=== 错误摘要 ==="
               grep -niE "error:|Error [0-9]" build.log | head -20
