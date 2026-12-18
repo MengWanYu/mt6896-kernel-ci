@@ -1,0 +1,49 @@
+name: symbol-compat
+
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: "提供 System.map 的 z8-build run id"
+        default: "50228993397"
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/symbol-compat.yml"
+      - "tools/module_compat.py"
+      - "data/z8-module-symbols.json.gz"
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  matrix:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 取内核构建产物（含 System.map）
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          RUN="${{ inputs.run_id || '50228993397' }}"
+          echo "run=$RUN"
+          gh run download "$RUN" --repo "$GITHUB_REPOSITORY" -n z8-kernel -D kernel-out
+          ls -lh kernel-out
+          wc -l kernel-out/System.map
+
+      - name: 计算符号兼容矩阵
+        run: |
+          set -e
+          python3 tools/module_compat.py data/z8-module-symbols.json.gz kernel-out/System.map compat-matrix.md
+          head -40 compat-matrix.md
+
+      - name: 上传
+        uses: actions/upload-artifact@v4
+        with:
+          name: symbol-compat
+          path: compat-matrix.md
+          retention-days: 30
