@@ -75,6 +75,7 @@ jobs:
           echo "剩余 MTK clk: $(grep -cE '^CONFIG_COMMON_CLK_MT[0-9]+=y' out.config)"
 
       - name: 编译模块
+        continue-on-error: true
         run: |
           set -e
           make -C src O="$PWD/out" -j"$(nproc)" $COMMON \

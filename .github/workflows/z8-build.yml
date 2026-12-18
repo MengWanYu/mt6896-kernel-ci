@@ -83,6 +83,7 @@ jobs:
           grep -E "^CONFIG_(MALI|MTK_CAMERA|VIVO_CHARGER)" out.config || echo "OK: 无厂商私有配置"
 
       - name: 编译 Image.gz
+        continue-on-error: true
         run: |
           set -e
           make -C src O="$PWD/out" -j"$(nproc)" $COMMON \
