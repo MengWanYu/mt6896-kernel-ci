@@ -56,7 +56,11 @@ jobs:
           set -e
           cd src
           ./scripts/kconfig/merge_config.sh -m -r arch/arm64/configs/gki_defconfig ../configs/z8_minimal.config
-          grep -E "CONFIG_LOCALVERSION|CONFIG_BATTERY_BQ27XXX|CONFIG_DRM_PANEL_NOVATEK" .config || true
+          cp .config "$GITHUB_WORKSPACE/out.config"
+          # 必须清掉源码树里的 .config，否则 O= 构建会报 "source tree is not clean"
+          rm -f .config
+          rm -rf include/config include/generated
+          grep -E "CONFIG_LOCALVERSION|CONFIG_BATTERY_BQ27XXX|CONFIG_DRM_PANEL_NOVATEK" "$GITHUB_WORKSPACE/out.config" || true
 
       - name: 配置
         run: |
@@ -68,8 +72,6 @@ jobs:
           CLANG_TRIPLE=aarch64-linux-gnu- CROSS_COMPILE=aarch64-linux-gnu- LLVM_IAS=1 \
           HOSTCC=$CLANG_BIN/clang HOSTCXX=$CLANG_BIN/clang++"
           echo "COMMON=$COMMON" >> "$GITHUB_ENV"
-          # 用合并后的 .config 作为起点
-          cp src/.config out.config
           make -C src O="$PWD/out" $COMMON KCONFIG_CONFIG="$PWD/out.config" olddefconfig
           ./src/scripts/config --file out.config -d DEBUG_INFO_BTF -d DEBUG_INFO_BTF_MODULES || true
           make -C src O="$PWD/out" $COMMON KCONFIG_CONFIG="$PWD/out.config" olddefconfig
