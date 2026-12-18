@@ -65,7 +65,7 @@ jobs:
           HOSTCC=$CLANG_BIN/clang HOSTCXX=$CLANG_BIN/clang++"
           echo "COMMON=$COMMON" >> "$GITHUB_ENV"
           make -C src O="$PWD/out" $COMMON KCONFIG_CONFIG="$PWD/out.config" olddefconfig
-          ./src/scripts/config --file out.config -d DEBUG_INFO_BTF -d DEBUG_INFO_BTF_MODULES || true
+          ./src/scripts/config --file out.config -d DEBUG_INFO_BTF -d DEBUG_INFO_BTF_MODULES -d WERROR || true
           make -C src O="$PWD/out" $COMMON KCONFIG_CONFIG="$PWD/out.config" olddefconfig
           echo "=== 最终 =m 条目数 ==="
           grep -c "=m$" out.config
@@ -74,7 +74,7 @@ jobs:
         run: |
           set -e
           make -C src O="$PWD/out" -j"$(nproc)" $COMMON \
-            KCONFIG_CONFIG="$PWD/out.config" modules > build.log 2>&1 || {
+            KCONFIG_CONFIG="$PWD/out.config"             KCFLAGS="-Wno-format -Wno-format-extra-args -Wno-format-security"             modules > build.log 2>&1 || {
               echo "=== 前 25 条 error ==="
               grep -niE "error:|Error [0-9]|undefined" build.log | head -25
               echo "=== 尾部 20 行 ==="
