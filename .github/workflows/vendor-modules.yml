@@ -36,7 +36,7 @@ jobs:
           set -e
           git clone -q --depth 1 -b android18-7.3 \
             https://github.com/xaga-android18-7-3-devs/android_kernel_xiaomi_mt6895-android18-7.3 src
-          ls src/arch/arm64/configs/vendor/
+          head -3 src/Makefile
 
       - name: 合并 vendor 配置
         run: |
@@ -49,10 +49,7 @@ jobs:
           cp .config "$GITHUB_WORKSPACE/out.config"
           rm -f .config
           rm -rf include/config include/generated
-          echo "=== 关键 vendor 配置 ==="
-          grep -E "^CONFIG_(MTK|MALI|XAGA|CAM|LCM)" "$GITHUB_WORKSPACE/out.config" | head -15
-          echo "=== =m 的条目数 ==="
-          grep -c "=m$" "$GITHUB_WORKSPACE/out.config"
+          echo "=m 条目: $(grep -c '=m$' "$GITHUB_WORKSPACE/out.config")"
 
       - name: 配置
         run: |
@@ -65,42 +62,41 @@ jobs:
           HOSTCC=$CLANG_BIN/clang HOSTCXX=$CLANG_BIN/clang++"
           echo "COMMON=$COMMON" >> "$GITHUB_ENV"
           make -C src O="$PWD/out" $COMMON KCONFIG_CONFIG="$PWD/out.config" olddefconfig
-          ./src/scripts/config --file out.config -d DEBUG_INFO_BTF -d DEBUG_INFO_BTF_MODULES -d WERROR || true
+          # vendor 代码里有真 bug（format、clk 头重复定义），放宽严格的检查
+          ./src/scripts/config --file out.config \
+            -d DEBUG_INFO_BTF -d DEBUG_INFO_BTF_MODULES -d WERROR
           make -C src O="$PWD/out" $COMMON KCONFIG_CONFIG="$PWD/out.config" olddefconfig
-          echo "=== 最终 =m 条目数 ==="
-          grep -c "=m$" out.config
+          echo "=m 条目(最终): $(grep -c '=m$' out.config)"
 
       - name: 编译模块
         run: |
           set -e
           make -C src O="$PWD/out" -j"$(nproc)" $COMMON \
-            KCONFIG_CONFIG="$PWD/out.config"             KCFLAGS="-Wno-format -Wno-format-extra-args -Wno-format-security"             modules > build.log 2>&1 || {
-              echo "=== 前 25 条 error ==="
-              grep -niE "error:|Error [0-9]|undefined" build.log | head -25
-              echo "=== 尾部 20 行 ==="
-              tail -20 build.log
+            KCONFIG_CONFIG="$PWD/out.config" \
+            KCFLAGS="-Wno-format -Wno-format-extra-args -Wno-format-security" \
+            modules > build.log 2>&1 || {
+              echo "=== 错误摘要 ==="
+              grep -niE "error:|Error [0-9]" build.log | head -20
+              tail -15 build.log
               exit 1
             }
-          tail -20 build.log
+          tail -10 build.log
 
       - name: 统计产物
         run: |
           set +e
-          find out -name "*.ko" > ko-list.txt
+          find out -name "*.ko" > ko-list.txt 2>/dev/null
           TOTAL=$(wc -l < ko-list.txt)
           echo "模块数: $TOTAL"
-          BYTES=$(xargs -a ko-list.txt du -cb 2>/dev/null | tail -1 | cut -f1)
-          echo "总大小: $(( ${BYTES:-0} / 1024 / 1024 )) MB"
-          echo "=== 最大的 15 个 ==="
-          xargs -a ko-list.txt du -b 2>/dev/null | sort -rn | head -15 | awk '{printf "  %8.0f KB  %s\n", $1/1024, $2}'
-          {
-            echo "# xaga vendor 模块编译结果"
-            echo
-            echo "- 模块数：$TOTAL"
-            echo "- 总大小：$(( ${BYTES:-0} / 1024 / 1024 )) MB"
-          } > summary.md
+          if [ "$TOTAL" -gt 0 ]; then
+            BYTES=$(xargs -a ko-list.txt du -cb 2>/dev/null | tail -1 | cut -f1)
+            echo "总大小: $(( ${BYTES:-0} / 1024 / 1024 )) MB"
+            echo "=== 最大的 10 个 ==="
+            xargs -a ko-list.txt du -b 2>/dev/null | sort -rn | head -10 | awk '{printf "  %8.0f KB  %s\n", $1/1024, $2}'
+          fi
+          { echo "# xaga vendor 模块编译结果"; echo; echo "- 模块数：$TOTAL"; } > summary.md
 
-      - name: 上传清单
+      - name: 上传
         uses: actions/upload-artifact@v4
         with:
           name: vendor-modules
