@@ -1,0 +1,44 @@
+// SPDX-License-Identifier: GPL-2.0
+/*
+ * iQOO Z8 (PD2314) 最小外设集
+ *
+ * 依据实机 dtbo 反编译（dts/z8/z8-overlay.dts）：
+ *   - 电量计 bq28z610@55 在 i2c9，100kHz，地址 0x55
+ *   - 触摸 novatek NVT-ts-spi-v2 在 SPI，irq=92?/reset=3，IC number 0x51
+ *   - 面板 PD2314,hx,nt36672c,vdo,120hz（DSI）
+ *
+ * 这里只保留“主线有驱动、能先点亮”的部分；vivo 私有栈（vivo,charge 等）全部剔除。
+ */
+
+/* ---- 电量计：主线 bq27xxx 支持 bq28z610 ---- */
+&i2c9 {
+	status = "okay";
+	clock-frequency = <100000>;
+
+	fuel_gauge: bq28z610@55 {
+		compatible = "ti,bq28z610";
+		reg = <0x55>;
+		monitored-battery = <&battery_z8>;
+	};
+};
+
+/* ---- 电池描述（供电量计引用） ---- */
+&{/} {
+	battery_z8: battery {
+		compatible = "simple-battery";
+		device-chemistry = "lithium-ion";
+		voltage-min-design-microvolt = <3400000>;
+		voltage-max-design-microvolt = <4400000>;
+		energy-full-design-microwatt-hours = <19000000>;
+		charge-full-design-microamp-hours = <5000000>;
+	};
+};
+
+/* ---- 触摸：主线 novatek-nvt-ts 是 i2c/NT11205，Z8 是 SPI/nt36xxx 家族，
+ *      因此这里先不挂，等移植 out-of-tree nt36xxx 驱动后再补。
+ *      保留注释以记录实机参数：spi-max-frequency 9.6MHz，reset gpio 3，irq gpio 135 (0x87)，IC 0x51。
+ */
+
+/* ---- 面板：主线只有 nt36672a / nt36672e（60Hz），Z8 是 nt36672c@120Hz，
+ *      需要新增 panel_desc + 初始化序列，暂不挂。
+ */

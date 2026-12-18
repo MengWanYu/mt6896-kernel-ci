@@ -48,6 +48,10 @@ jobs:
           head -20 "$SRC/z8-board.dts"
           echo "=== 与 xaga.dts 的差异行数 ==="
           diff "$SRC/xaga.dts" "$SRC/z8-board.dts" | wc -l
+          echo "=== 挂上 Z8 最小外设集 ==="
+          cp dts/z8/z8-minimal.dtsi "$SRC/z8-minimal.dtsi"
+          echo '#include "z8-minimal.dtsi"' >> "$SRC/z8-board.dts"
+          tail -3 "$SRC/z8-board.dts"
 
       - name: 预处理 + 编译成 DTB
         run: |
