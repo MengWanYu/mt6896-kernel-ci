@@ -1,0 +1,104 @@
+name: peripheral-survey
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/peripheral-survey.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  survey:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 稀疏取上游相关子系统
+        run: |
+          set -e
+          git clone -q --filter=blob:none --no-checkout --depth 1 --branch v7.3 \
+            https://github.com/torvalds/linux linux-upstream
+          cd linux-upstream
+          git sparse-checkout init --cone
+          git sparse-checkout set \
+            drivers/gpu/drm/panel \
+            drivers/input/touchscreen \
+            drivers/power/supply \
+            drivers/nfc \
+            Documentation/devicetree/bindings/display/panel \
+            Documentation/devicetree/bindings/input/touchscreen \
+            Documentation/devicetree/bindings/power/supply
+          git checkout -q
+          cd ..
+          echo "panel 驱动数: $(ls linux-upstream/drivers/gpu/drm/panel | wc -l)"
+          echo "触摸驱动数: $(ls linux-upstream/drivers/input/touchscreen | wc -l)"
+          echo "电源驱动数: $(ls linux-upstream/drivers/power/supply | wc -l)"
+
+      - name: 面板：nt36672 系列
+        run: |
+          echo "=== panel 目录里含 nt36 的文件 ==="
+          ls linux-upstream/drivers/gpu/drm/panel | grep -i "nt36" || echo "(无)"
+          echo
+          echo "=== 源码里出现 nt36672 的位置 ==="
+          grep -rn -i "nt36672" linux-upstream/drivers/gpu/drm/panel/ | head -20 || echo "(无)"
+          echo
+          echo "=== bindings 里的 novatek 面板 ==="
+          grep -rn -i "novatek\|nt36" linux-upstream/Documentation/devicetree/bindings/display/panel/ | head -20 || echo "(无)"
+
+      - name: 触摸：novatek
+        run: |
+          echo "=== 触摸驱动文件 ==="
+          ls linux-upstream/drivers/input/touchscreen | grep -i "novatek\|nvt" || echo "(无)"
+          echo
+          echo "=== 支持的 compatible ==="
+          grep -rn "compatible" linux-upstream/drivers/input/touchscreen/novatek-nvt-ts.c 2>/dev/null || echo "(无该驱动)"
+          echo
+          echo "=== binding ==="
+          cat linux-upstream/Documentation/devicetree/bindings/input/touchscreen/novatek,nvt-ts.yaml 2>/dev/null | head -40 || echo "(无)"
+
+      - name: 电源：bq28z610 / bq27xxx
+        run: |
+          echo "=== bq27xxx 驱动 ==="
+          ls linux-upstream/drivers/power/supply | grep -i "bq27" || echo "(无)"
+          echo
+          echo "=== 支持的芯片列表 ==="
+          grep -n "BQ27\|bq27" linux-upstream/drivers/power/supply/bq27xxx_battery.c 2>/dev/null | head -20
+          echo
+          echo "=== 是否有 bq28z610 compatible ==="
+          grep -rn "bq28z610" linux-upstream/ 2>/dev/null | head -10 || echo "(无)"
+
+      - name: 汇总成报告
+        run: |
+          {
+            echo "# 上游 Linux 7.3 外设支持调研"
+            echo
+            echo "## 面板（nt36672c）"
+            echo '```'
+            ls linux-upstream/drivers/gpu/drm/panel | grep -i nt36 || echo "(panel 目录无 nt36 文件)"
+            grep -rl -i "nt36672" linux-upstream/drivers/gpu/drm/panel/ 2>/dev/null || true
+            echo '```'
+            echo
+            echo "## 触摸（novatek）"
+            echo '```'
+            ls linux-upstream/drivers/input/touchscreen | grep -i "novatek\|nvt" || echo "(无)"
+            sed -n '1,60p' linux-upstream/Documentation/devicetree/bindings/input/touchscreen/novatek,nvt-ts.yaml 2>/dev/null || echo "(无 binding)"
+            echo '```'
+            echo
+            echo "## 电源（bq27xxx）"
+            echo '```'
+            ls linux-upstream/drivers/power/supply | grep -i bq27 || echo "(无)"
+            grep -c "BQ27" linux-upstream/drivers/power/supply/bq27xxx_battery.c 2>/dev/null || true
+            echo '```'
+          } > survey.md
+          cat survey.md
+
+      - name: 上传
+        uses: actions/upload-artifact@v4
+        with:
+          name: peripheral-survey
+          path: survey.md
+          retention-days: 30
