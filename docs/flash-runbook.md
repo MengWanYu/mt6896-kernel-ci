@@ -6,8 +6,8 @@
 
 | 分区 | 内容 | 状态 |
 |---|---|---|
-| `boot.img` | 7.3 内核 + stock ramdisk | ⏳ 内核已编出（`Image.gz` 14,975,327 B），尚未与原 ramdisk 合成 |
-| `vendor_boot.img` | vendor ramdisk（**已移除 vr.ko**）+ DTB | ✅ **已生成** `vendor_boot_novr.img`（89,243,648 B，自校验通过） |
+| `boot.img` | 7.3 内核 + stock ramdisk | ✅ 已自动化：`z8-build` 里用 `tools/repack_boot.py` 把新内核与 stock ramdisk 合成 `boot_z8.img` |
+| `vendor_boot.img` | vendor ramdisk（**已移除 vr.ko**）+ DTB | ✅ **已生成并上传**：release `z8-vendor-boot` 里的 `vendor_boot_novr.img`（89,243,648 B，自校验通过） |
 | `vendor_dlkm.img` | 厂商模块 | ⏳ 已能编 539 个模块（xaga 配置），但参数是 xaga 的，**不能直接用** |
 | `dtbo.img` | 板级 overlay | ⏳ DTS 已就绪（与实机逐字节一致），打包工具未做 |
 
@@ -96,3 +96,12 @@ fastboot flash vbmeta      vbmeta_stock.img
 5. `adb shell "ls -R /vendor/lib64/hw /vendor/bin/hw"`（HAL 清单）
 
 第 1 条决定后面所有路线；第 2 条决定"为什么失败"。
+
+## 8. 现成的产物在哪
+
+| 产物 | 位置 |
+|---|---|
+| `vendor_boot_novr.img`（已去 vr.ko） | release **`z8-vendor-boot`** |
+| `boot_z8.img`（7.3 内核 + stock ramdisk） | `z8-build` 流水线的 artifact（run 完成即出） |
+| stock `boot.img` / `vendor_dlkm.img` | release **`z8-images`** |
+| 工具 | `tools/repack_boot.py`、`tools/vr_rmvr.py` |
