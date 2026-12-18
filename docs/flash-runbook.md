@@ -102,6 +102,20 @@ fastboot flash vbmeta      vbmeta_stock.img
 | 产物 | 位置 |
 |---|---|
 | `vendor_boot_novr.img`（已去 vr.ko） | release **`z8-vendor-boot`** |
-| `boot_z8.img`（7.3 内核 + stock ramdisk） | `z8-build` 流水线的 artifact（run 完成即出） |
+| `boot_z8.img`（7.3 内核 + stock ramdisk） | `z8-build` run `50325907915` 的 artifact `z8-kernel` 里，**16,396,288 字节** |
 | stock `boot.img` / `vendor_dlkm.img` | release **`z8-images`** |
 | 工具 | `tools/repack_boot.py`、`tools/vr_rmvr.py` |
+
+## 9. 本轮离线工作完成情况（2026-12-18）
+
+| 工作 | 状态 |
+|---|---|
+| 查 SakiSU 文档、确认 vr.ko 的作用 | ✅ |
+| 写 `tools/vr_rmvr.py`（离线 rmvr，支持 `--drop` 任意模块） | ✅ |
+| 生成并自校验 `vendor_boot_novr.img`（89,243,648 B） | ✅ 已上传 release `z8-vendor-boot` |
+| 写 `tools/repack_boot.py`（boot.img 重打包） | ✅ |
+| CI 自动产出 `boot_z8.img`（16,396,288 B） | ✅ run `50325907915` |
+| 上机 runbook | ✅ 本文档 |
+
+**到此为止，所有不需要真机的准备都已就绪。** 下一步必须先上机验证第 2 节（只换 vendor_boot）——
+那是风险最低、信息量最大的一步。
