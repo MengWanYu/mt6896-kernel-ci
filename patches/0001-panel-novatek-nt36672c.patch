@@ -24,7 +24,7 @@ sequence is shared with NT36672E until a Z8-specific capture is available.
 +	.hdisplay = 1080,
 +	.hsync_start = 1080 + 40,
 +	.hsync_end = 1080 + 40 + 8,
-+	htotal = 1080 + 40 + 8 + 24,
++	.htotal = 1080 + 40 + 8 + 24,
 +	.vdisplay = 2400,
 +	.vsync_start = 2400 + 20,
 +	.vsync_end = 2400 + 20 + 4,
