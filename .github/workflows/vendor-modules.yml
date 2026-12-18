@@ -65,8 +65,14 @@ jobs:
           # vendor 代码里有真 bug（format、clk 头重复定义），放宽严格的检查
           ./src/scripts/config --file out.config \
             -d DEBUG_INFO_BTF -d DEBUG_INFO_BTF_MODULES -d WERROR
+          # vendor 的 clk-pll.h 会遮蔽上游 API，必须关掉其它 MTK 平台的 clk 驱动
+          grep -oE "^CONFIG_COMMON_CLK_MT[0-9A-Z_]+=y" out.config             | sed 's/^CONFIG_//; s/=y//' | grep -v 6895             | while read -r sym; do
+                echo "  关闭 $sym"
+                ./src/scripts/config --file out.config -d "$sym"
+              done
           make -C src O="$PWD/out" $COMMON KCONFIG_CONFIG="$PWD/out.config" olddefconfig
           echo "=m 条目(最终): $(grep -c '=m$' out.config)"
+          echo "剩余 MTK clk: $(grep -cE '^CONFIG_COMMON_CLK_MT[0-9]+=y' out.config)"
 
       - name: 编译模块
         run: |
