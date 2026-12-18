@@ -1,0 +1,105 @@
+name: vendor-modules
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/vendor-modules.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 释放磁盘空间
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android /usr/local/share/boost \
+                      "$AGENT_TOOLSDIRECTORY" /usr/share/swift /usr/lib/jvm || true
+          sudo apt-get clean
+          df -h /
+
+      - name: 安装依赖
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq bc bison flex libssl-dev libelf-dev cpio \
+            gcc-aarch64-linux-gnu binutils-aarch64-linux-gnu lz4 zstd kmod rsync \
+            libdw-dev dwarves clang-18 lld-18 llvm-18
+
+      - name: 取 xaga 7.3 树
+        run: |
+          set -e
+          git clone -q --depth 1 -b android18-7.3 \
+            https://github.com/xaga-android18-7-3-devs/android_kernel_xiaomi_mt6895-android18-7.3 src
+          ls src/arch/arm64/configs/vendor/
+
+      - name: 合并 vendor 配置
+        run: |
+          set -e
+          cd src
+          ./scripts/kconfig/merge_config.sh -m -r \
+            arch/arm64/configs/gki_defconfig \
+            arch/arm64/configs/vendor/xiaomi_mt6895.config \
+            arch/arm64/configs/vendor/xaga.config
+          cp .config "$GITHUB_WORKSPACE/out.config"
+          rm -f .config
+          rm -rf include/config include/generated
+          echo "=== 关键 vendor 配置 ==="
+          grep -E "^CONFIG_(MTK|MALI|XAGA|CAM|LCM)" "$GITHUB_WORKSPACE/out.config" | head -15
+          echo "=== =m 的条目数 ==="
+          grep -c "=m$" "$GITHUB_WORKSPACE/out.config"
+
+      - name: 配置
+        run: |
+          set -e
+          export CLANG_BIN=/usr/lib/llvm-18/bin
+          COMMON="ARCH=arm64 CC=$CLANG_BIN/clang LD=$CLANG_BIN/ld.lld AR=$CLANG_BIN/llvm-ar \
+          NM=$CLANG_BIN/llvm-nm OBJCOPY=$CLANG_BIN/llvm-objcopy OBJDUMP=$CLANG_BIN/llvm-objdump \
+          STRIP=$CLANG_BIN/llvm-strip READELF=$CLANG_BIN/llvm-readelf \
+          CLANG_TRIPLE=aarch64-linux-gnu- CROSS_COMPILE=aarch64-linux-gnu- LLVM_IAS=1 \
+          HOSTCC=$CLANG_BIN/clang HOSTCXX=$CLANG_BIN/clang++"
+          echo "COMMON=$COMMON" >> "$GITHUB_ENV"
+          make -C src O="$PWD/out" $COMMON KCONFIG_CONFIG="$PWD/out.config" olddefconfig
+          ./src/scripts/config --file out.config -d DEBUG_INFO_BTF -d DEBUG_INFO_BTF_MODULES || true
+          make -C src O="$PWD/out" $COMMON KCONFIG_CONFIG="$PWD/out.config" olddefconfig
+          echo "=== 最终 =m 条目数 ==="
+          grep -c "=m$" out.config
+
+      - name: 编译模块
+        run: |
+          set -e
+          make -C src O="$PWD/out" -j"$(nproc)" $COMMON \
+            KCONFIG_CONFIG="$PWD/out.config" modules 2>&1 | tail -40
+
+      - name: 统计产物
+        run: |
+          set +e
+          find out -name "*.ko" > ko-list.txt
+          TOTAL=$(wc -l < ko-list.txt)
+          echo "模块数: $TOTAL"
+          BYTES=$(xargs -a ko-list.txt du -cb 2>/dev/null | tail -1 | cut -f1)
+          echo "总大小: $(( ${BYTES:-0} / 1024 / 1024 )) MB"
+          echo "=== 最大的 15 个 ==="
+          xargs -a ko-list.txt du -b 2>/dev/null | sort -rn | head -15 | awk '{printf "  %8.0f KB  %s\n", $1/1024, $2}'
+          {
+            echo "# xaga vendor 模块编译结果"
+            echo
+            echo "- 模块数：$TOTAL"
+            echo "- 总大小：$(( ${BYTES:-0} / 1024 / 1024 )) MB"
+          } > summary.md
+
+      - name: 上传清单
+        uses: actions/upload-artifact@v4
+        with:
+          name: vendor-modules
+          path: |
+            ko-list.txt
+            summary.md
+            out.config
+          if-no-files-found: warn
+          retention-days: 30
