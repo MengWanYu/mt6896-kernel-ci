@@ -1,0 +1,111 @@
+name: z8-build
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/z8-build.yml"
+      - "configs/**"
+      - "patches/**"
+
+permissions:
+  contents: read
+
+env:
+  TARGET_TREE: xaga
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 释放磁盘空间
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android /usr/local/share/boost \
+                      "$AGENT_TOOLSDIRECTORY" /usr/share/swift /usr/lib/jvm || true
+          sudo apt-get clean
+          df -h /
+
+      - name: 安装依赖
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq bc bison flex libssl-dev libelf-dev cpio \
+            gcc-aarch64-linux-gnu binutils-aarch64-linux-gnu lz4 zstd kmod rsync \
+            libdw-dev dwarves clang-18 lld-18 llvm-18 patch
+
+      - name: 取 xaga 7.3 树
+        run: |
+          set -e
+          git clone -q --depth 1 -b android18-7.3 \
+            https://github.com/xaga-android18-7-3-devs/android_kernel_xiaomi_mt6895-android18-7.3 src
+          head -3 src/Makefile
+          du -sh src
+
+      - name: 应用 Z8 面板补丁
+        run: |
+          set -e
+          cd src
+          git apply -v ../patches/0001-panel-novatek-nt36672c.patch && echo "PATCH APPLIED"
+          grep -n "nt36672c" drivers/gpu/drm/panel/panel-novatek-nt36672e.c | head -5
+
+      - name: 合并 Z8 最小配置
+        run: |
+          set -e
+          cd src
+          ./scripts/kconfig/merge_config.sh -m -r arch/arm64/configs/gki_defconfig ../configs/z8_minimal.config
+          grep -E "CONFIG_LOCALVERSION|CONFIG_BATTERY_BQ27XXX|CONFIG_DRM_PANEL_NOVATEK" .config || true
+
+      - name: 配置
+        run: |
+          set -e
+          export CLANG_BIN=/usr/lib/llvm-18/bin
+          COMMON="ARCH=arm64 CC=$CLANG_BIN/clang LD=$CLANG_BIN/ld.lld AR=$CLANG_BIN/llvm-ar \
+          NM=$CLANG_BIN/llvm-nm OBJCOPY=$CLANG_BIN/llvm-objcopy OBJDUMP=$CLANG_BIN/llvm-objdump \
+          STRIP=$CLANG_BIN/llvm-strip READELF=$CLANG_BIN/llvm-readelf \
+          CLANG_TRIPLE=aarch64-linux-gnu- CROSS_COMPILE=aarch64-linux-gnu- LLVM_IAS=1 \
+          HOSTCC=$CLANG_BIN/clang HOSTCXX=$CLANG_BIN/clang++"
+          echo "COMMON=$COMMON" >> "$GITHUB_ENV"
+          # 用合并后的 .config 作为起点
+          cp src/.config out.config
+          make -C src O="$PWD/out" $COMMON KCONFIG_CONFIG="$PWD/out.config" olddefconfig
+          ./src/scripts/config --file out.config -d DEBUG_INFO_BTF -d DEBUG_INFO_BTF_MODULES || true
+          make -C src O="$PWD/out" $COMMON KCONFIG_CONFIG="$PWD/out.config" olddefconfig
+          echo "=== 关键配置检查 ==="
+          for s in CONFIG_LOCALVERSION CONFIG_BATTERY_BQ27XXX CONFIG_DRM_PANEL_NOVATEK_NT36672E CONFIG_SERIAL_8250; do
+            grep -E "^$s" out.config || echo "!! $s 缺失"
+          done
+          echo "=== 排除项检查（应全部为空）==="
+          grep -E "^CONFIG_(MALI|MTK_CAMERA|VIVO_CHARGER)" out.config || echo "OK: 无厂商私有配置"
+
+      - name: 编译 Image.gz
+        run: |
+          set -e
+          make -C src O="$PWD/out" -j"$(nproc)" $COMMON \
+            KCONFIG_CONFIG="$PWD/out.config" Image.gz
+          ls -l out/arch/arm64/boot/Image.gz
+          cat out/include/config/kernel.release
+
+      - name: 校验结果
+        run: |
+          set -e
+          REL=$(cat out/include/config/kernel.release)
+          echo "kernel.release = $REL"
+          case "$REL" in *z8*) echo "✅ 版本号带 z8 标识";; *) echo "❌ 版本号不含 z8"; exit 1;; esac
+          grep -q "^CONFIG_DRM_PANEL_NOVATEK_NT36672E=y" out.config && echo "✅ 面板驱动已启用"
+          grep -q "^CONFIG_BATTERY_BQ27XXX=y" out.config && echo "✅ bq27xxx 已启用"
+
+      - name: 上传
+        uses: actions/upload-artifact@v4
+        with:
+          name: z8-kernel
+          path: |
+            out/arch/arm64/boot/Image.gz
+            out/arch/arm64/boot/Image
+            out/System.map
+            out.config
+            out/include/config/kernel.release
+          if-no-files-found: warn
+          retention-days: 30

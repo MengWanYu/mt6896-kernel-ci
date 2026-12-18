@@ -1,0 +1,67 @@
+drm/panel: novatek-nt36672e: add iQOO Z8 nt36672c 120Hz variant
+
+Add a second panel descriptor for the Novatek NT36672C panel found on the
+iQOO Z8 (PD2314), running 1080x2400 at 120Hz in video mode. The init
+sequence is shared with NT36672E until a Z8-specific capture is available.
+
+---
+--- a/drivers/gpu/drm/panel/panel-novatek-nt36672e.c
++++ b/drivers/gpu/drm/panel/panel-novatek-nt36672e.c
+@@ -480,6 +480,28 @@
+ 	.flags = 0,
+ };
+ 
++
++/*
++ * iQOO Z8 (PD2314) uses a Novatek NT36672C panel at 1080x2400 @ 120Hz.
++ * Timings are a first approximation derived from the vendor DT string
++ * "PD2314,hx,nt36672c,vdo,120hz"; the init sequence is still the NT36672E
++ * one until a Z8 capture is available.
++ */
++static const struct drm_display_mode nt36672c_z8_1080x2400_120hz = {
++	.name = "1080x2400@120",
++	.clock = 262000,
++	.hdisplay = 1080,
++	.hsync_start = 1080 + 40,
++	.hsync_end = 1080 + 40 + 8,
++	htotal = 1080 + 40 + 8 + 24,
++	.vdisplay = 2400,
++	.vsync_start = 2400 + 20,
++	.vsync_end = 2400 + 20 + 4,
++	.vtotal = 2400 + 20 + 4 + 16,
++	.flags = 0,
++	.type = DRM_MODE_TYPE_DRIVER | DRM_MODE_TYPE_PREFERRED,
++};
++
+ static const struct panel_desc nt36672e_panel_desc = {
+ 	.display_mode = &nt36672e_1080x2408_60hz,
+ 	.width_mm = 74,
+@@ -491,6 +513,17 @@
+ 	.init_sequence = nt36672e_1080x2408_60hz_init,
+ };
+ 
++static const struct panel_desc nt36672c_z8_panel_desc = {
++	.display_mode = &nt36672c_z8_1080x2400_120hz,
++	.width_mm = 74,
++	.height_mm = 165,
++	.mode_flags = MIPI_DSI_MODE_VIDEO | MIPI_DSI_MODE_LPM | MIPI_DSI_CLOCK_NON_CONTINUOUS,
++	.format = MIPI_DSI_FMT_RGB888,
++	.lanes = 4,
++	.panel_name = "nt36672c z8 panel",
++	.init_sequence = nt36672e_1080x2408_60hz_init,
++};
++
+ static int nt36672e_panel_get_modes(struct drm_panel *panel, struct drm_connector *connector)
+ {
+ 	struct nt36672e_panel *ctx = to_nt36672e_panel(panel);
+@@ -588,6 +621,10 @@
+ 	{
+ 		.compatible = "novatek,nt36672e",
+ 		.data = &nt36672e_panel_desc,
++	},
++	{
++		.compatible = "novatek,nt36672c",
++		.data = &nt36672c_z8_panel_desc,
+ 	},
+ 	{ }
+ };
