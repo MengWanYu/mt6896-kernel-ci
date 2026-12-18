@@ -18,6 +18,7 @@
 | 符号矩阵：**0 个模块"缺太多"**，189 个缺 ≤10 个符号 | [symbol-compat.md](symbol-compat.md) |
 | xaga 7.3 树 = 上游 7.3 + 7,060 个 vendor 文件，只删了 6 个上游文件 | [upstream-vs-xaga.md](upstream-vs-xaga.md) |
 | xaga 树能在标准 runner 上从零编出 `Image.gz` | [build-matrix.md](build-matrix.md)（run `50113699311`） |
+| **能自己产出整套 vendor 模块：539 个 / 492 MB** | [vendor-modules-build.md](vendor-modules-build.md)（run `50313110594`） |
 | Z8 最小配置 + 面板补丁能编出带标识的内核 | [z8-minimal-build.md](z8-minimal-build.md)（run `50274596710`） |
 
 ## 2. 分三层看工作量
