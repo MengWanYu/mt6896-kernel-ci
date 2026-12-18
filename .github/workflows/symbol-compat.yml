@@ -32,13 +32,16 @@ jobs:
           RUN="${{ inputs.run_id || '50228993397' }}"
           echo "run=$RUN"
           gh run download "$RUN" --repo "$GITHUB_REPOSITORY" -n z8-kernel -D kernel-out
-          ls -lh kernel-out
-          wc -l kernel-out/System.map
+          find kernel-out -maxdepth 3 -type f | head -20
+          SM=$(find kernel-out -name System.map | head -1)
+          echo "System.map -> $SM"
+          wc -l "$SM"
+          echo "SYSMAP=$SM" >> "$GITHUB_ENV"
 
       - name: 计算符号兼容矩阵
         run: |
           set -e
-          python3 tools/module_compat.py data/z8-module-symbols.json.gz kernel-out/System.map compat-matrix.md
+          python3 tools/module_compat.py data/z8-module-symbols.json.gz "$SYSMAP" compat-matrix.md
           head -40 compat-matrix.md
 
       - name: 上传
