@@ -73,7 +73,7 @@ jobs:
           HOSTCC=$CLANG_BIN/clang HOSTCXX=$CLANG_BIN/clang++"
           echo "COMMON=$COMMON" >> "$GITHUB_ENV"
           make -C src O="$PWD/out" $COMMON KCONFIG_CONFIG="$PWD/out.config" olddefconfig
-          ./src/scripts/config --file out.config -d DEBUG_INFO_BTF -d DEBUG_INFO_BTF_MODULES || true
+          ./src/scripts/config --file out.config -d DEBUG_INFO_BTF -d DEBUG_INFO_BTF_MODULES -d LOCALVERSION_AUTO || true
           make -C src O="$PWD/out" $COMMON KCONFIG_CONFIG="$PWD/out.config" olddefconfig
           echo "=== 关键配置检查 ==="
           for s in CONFIG_LOCALVERSION CONFIG_BATTERY_BQ27XXX CONFIG_DRM_PANEL_NOVATEK_NT36672E CONFIG_SERIAL_8250; do

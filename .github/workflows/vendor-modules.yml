@@ -68,7 +68,7 @@ jobs:
           make -C src O="$PWD/out" $COMMON KCONFIG_CONFIG="$PWD/out.config" olddefconfig
           # vendor 代码里有真 bug（format、clk 头重复定义），放宽严格的检查
           ./src/scripts/config --file out.config \
-            -d DEBUG_INFO_BTF -d DEBUG_INFO_BTF_MODULES -d WERROR -e MODPOST_WARN -e SECTION_MISMATCH_WARN_ONLY
+            -d DEBUG_INFO_BTF -d DEBUG_INFO_BTF_MODULES -d WERROR -e MODPOST_WARN -e SECTION_MISMATCH_WARN_ONLY -d LOCALVERSION_AUTO
           # 必须与 z8-build 的内核用同一个 LOCALVERSION，否则 vermagic 不匹配、模块加载失败
           sed -i 's|^CONFIG_LOCALVERSION=.*|CONFIG_LOCALVERSION="-z8"|' out.config
           grep -q '^CONFIG_LOCALVERSION=' out.config || echo 'CONFIG_LOCALVERSION="-z8"' >> out.config
