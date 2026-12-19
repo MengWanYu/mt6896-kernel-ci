@@ -2,6 +2,10 @@ name: vendor-modules
 
 on:
   workflow_dispatch:
+    inputs:
+      prune:
+        description: "1 = 裁掉开机不需要的大模块（相机/GPU/WiFi/Modem/音频）"
+        default: "0"
   push:
     branches: [main]
     paths:
@@ -121,6 +125,20 @@ jobs:
           find dlkm_root -name '*.ko' -print0 | xargs -0 -n1 -P"$(nproc)"             /usr/lib/llvm-18/bin/llvm-strip --strip-debug 2>/dev/null || true
           AFTER=$(du -sb dlkm_root | cut -f1)
           echo "strip 后: $((AFTER/1024/1024)) MB"
+          if [ "${{ inputs.prune }}" = "1" ]; then
+            echo "=== 裁掉开机不需要的大模块 ==="
+            cd dlkm_root/lib/modules/7.3-gki
+            rm -f mtk-cam-* camera_* imgsensor* mtk_imgsys* camsys* 2>/dev/null
+            rm -f apusys* 2>/dev/null
+            rm -f mali_* 2>/dev/null
+            rm -f wlan_drv_* conninfra* connfem* connscp* mac80211* cfg80211* 2>/dev/null
+            rm -f bt_* bluetooth* btmtk* 2>/dev/null
+            rm -f ccci_* ccmni* 2>/dev/null
+            rm -f adsp* audio_* mtk-snd* aw87* 2>/dev/null
+            cd - >/dev/null
+            CUT=$(du -sb dlkm_root | cut -f1)
+            echo "裁剪后: $((CUT/1024/1024)) MB，剩余 $(ls dlkm_root/lib/modules/7.3-gki | wc -l) 个模块"
+          fi
           # 生成 EROFS（-d 指定块大小 4096，-z 不压缩，最快最稳）
           mkfs.erofs -z lz4 -b 4096 vendor_dlkm_new.img dlkm_root ||             mkfs.erofs -b 4096 vendor_dlkm_new.img dlkm_root
           ls -lh vendor_dlkm_new.img
