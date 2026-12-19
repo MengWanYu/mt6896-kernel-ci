@@ -49,6 +49,9 @@ jobs:
           set -e
           cd src
           git apply -v ../patches/0001-panel-novatek-nt36672c.patch && echo "PATCH APPLIED"
+          # 提交掉，让工作区干净 —— 否则 setlocalversion 会加 "+"，vermagic 与 vendor 模块不一致
+          git -c user.email=ci@local -c user.name=ci commit -qam "ci: panel patch" && echo "COMMITTED (tree clean)"
+          git status --porcelain | head
           grep -n "nt36672c" drivers/gpu/drm/panel/panel-novatek-nt36672e.c | head -5
 
       - name: 合并 Z8 最小配置
