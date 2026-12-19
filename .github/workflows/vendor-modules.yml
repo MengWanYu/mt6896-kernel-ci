@@ -115,6 +115,12 @@ jobs:
             cp "$ko" dlkm_root/lib/modules/7.3-gki/
           done < ko-list.txt
           ls dlkm_root/lib/modules/7.3-gki | wc -l
+          BEFORE=$(du -sb dlkm_root | cut -f1)
+          echo "strip 前: $((BEFORE/1024/1024)) MB"
+          # 剥掉 debug 段（内核模块默认保留 .debug_*，体积能大 5-10 倍）
+          find dlkm_root -name '*.ko' -print0 | xargs -0 -n1 -P"$(nproc)"             /usr/lib/llvm-18/bin/llvm-strip --strip-debug 2>/dev/null || true
+          AFTER=$(du -sb dlkm_root | cut -f1)
+          echo "strip 后: $((AFTER/1024/1024)) MB"
           # 生成 EROFS（-d 指定块大小 4096，-z 不压缩，最快最稳）
           mkfs.erofs -z lz4 -b 4096 vendor_dlkm_new.img dlkm_root ||             mkfs.erofs -b 4096 vendor_dlkm_new.img dlkm_root
           ls -lh vendor_dlkm_new.img
