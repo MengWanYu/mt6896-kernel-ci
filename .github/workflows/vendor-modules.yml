@@ -42,6 +42,13 @@ jobs:
             https://github.com/xaga-android18-7-3-devs/android_kernel_xiaomi_mt6895-android18-7.3 src
           head -3 src/Makefile
 
+      - name: 让源码树与内核构建处于同样的 dirty 状态
+        run: |
+          # 内核那边打了面板补丁，setlocalversion 会给 release 加 "+"；
+          # 模块这边必须一致，否则 vermagic 不匹配、模块加载被拒
+          git -C src apply "$GITHUB_WORKSPACE/patches/0001-panel-novatek-nt36672c.patch"             && echo "patch applied (tree dirty, matches kernel)"             || echo "patch 未应用（可能已存在）"
+          git -C src status --porcelain | head -3
+
       - name: 合并 vendor 配置
         run: |
           set -e
