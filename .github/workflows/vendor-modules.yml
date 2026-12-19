@@ -135,6 +135,8 @@ jobs:
             rm -f bt_* bluetooth* btmtk* 2>/dev/null
             rm -f ccci_* ccmni* 2>/dev/null
             rm -f adsp* audio_* mtk-snd* aw87* 2>/dev/null
+            # 去掉 xaga 的 lcm 面板驱动（Z8 的面板驱动编在内核镜像里）
+            rm -f panel-*.ko 2>/dev/null
             cd - >/dev/null
             CUT=$(du -sb dlkm_root | cut -f1)
             echo "裁剪后: $((CUT/1024/1024)) MB，剩余 $(ls dlkm_root/lib/modules/7.3-gki | wc -l) 个模块"
