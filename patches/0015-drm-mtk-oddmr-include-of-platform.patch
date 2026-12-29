@@ -1,0 +1,19 @@
+From: z8-bringup <ci@local>
+Subject: [PATCH] drm/mediatek: mtk_disp_oddmr: include linux/of_platform.h for of_find_device_by_node
+
+When CONFIG_MI_DISP and CONFIG_MTK_SLBC are disabled, mtk_disp_oddmr.c no
+longer gets linux/of_platform.h transitively, causing an implicit declaration
+error for of_find_device_by_node() at line 15976.
+---
+diff --git a/drivers/gpu/drm/mediatek/mediatek_v2/mtk_disp_oddmr/mtk_disp_oddmr.c b/drivers/gpu/drm/mediatek/mediatek_v2/mtk_disp_oddmr/mtk_disp_oddmr.c
+index b3fe44b..900812d 100644
+--- a/drivers/gpu/drm/mediatek/mediatek_v2/mtk_disp_oddmr/mtk_disp_oddmr.c
++++ b/drivers/gpu/drm/mediatek/mediatek_v2/mtk_disp_oddmr/mtk_disp_oddmr.c
+@@ -6,6 +6,7 @@
+ #include <linux/clk.h>
+ #include <linux/component.h>
+ #include <linux/of_device.h>
++#include <linux/of_platform.h>
+ #include <linux/of_irq.h>
+ #include <linux/of_address.h>
+ #include <linux/platform_device.h>
