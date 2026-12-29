@@ -1,0 +1,64 @@
+From: z8-bringup <ci@local>
+Subject: [PATCH] mt6895: build only mt6895 platform objects for built-in CMDQ and MML
+
+When CONFIG_MTK_CMDQ_MBOX_EXT=y and CONFIG_MTK_MML=y, linking all SoC
+platform files into vmlinux.o causes duplicate symbols (cmdq_thread_module_dispatch,
+platform_fp, etc.) and conflicting MML topology initcalls. Restrict both
+Makefiles to the MT6895 platform object.
+---
+diff --git a/drivers/gpu/drm/mediatek/mml/Makefile b/drivers/gpu/drm/mediatek/mml/Makefile
+index c1c151d..5925e5e 100644
+--- a/drivers/gpu/drm/mediatek/mml/Makefile
++++ b/drivers/gpu/drm/mediatek/mml/Makefile
+@@ -58,18 +58,6 @@ ifneq (,$(strip $(CONFIG_MMPROFILE)))
+ mtk-mml-objs += mtk-mml-mmp.o
+ endif
+ 
+-ifneq ($(wildcard $(src)/mtk-mml-tp-mt6893.c),)
+-obj-$(CONFIG_MTK_MML) += mtk-mml-mt6893.o
+-mtk-mml-mt6893-objs := mtk-mml-tp-mt6893.o
+-endif
+-ifneq ($(wildcard $(src)/mtk-mml-tp-mt6983.c),)
+-obj-$(CONFIG_MTK_MML) += mtk-mml-mt6983.o
+-mtk-mml-mt6983-objs := mtk-mml-tp-mt6983.o
+-endif
+-ifneq ($(wildcard $(src)/mtk-mml-tp-mt6879.c),)
+-obj-$(CONFIG_MTK_MML) += mtk-mml-mt6879.o
+-mtk-mml-mt6879-objs := mtk-mml-tp-mt6879.o
+-endif
+ ifneq ($(wildcard $(src)/mtk-mml-tp-mt6895.c),)
+ obj-$(CONFIG_MTK_MML) += mtk-mml-mt6895.o
+ mtk-mml-mt6895-objs := mtk-mml-tp-mt6895.o
+diff --git a/drivers/misc/mediatek/cmdq/mailbox/Makefile b/drivers/misc/mediatek/cmdq/mailbox/Makefile
+index 3cc8b64..63510ee 100644
+--- a/drivers/misc/mediatek/cmdq/mailbox/Makefile
++++ b/drivers/misc/mediatek/cmdq/mailbox/Makefile
+@@ -37,27 +37,6 @@ mtk-cmdq-drv-ext-y := mtk-cmdq-mailbox-ext.o mtk-cmdq-helper-ext.o cmdq-util.o
+ 
+ obj-$(CONFIG_MTK_CMDQ_MBOX_EXT) += cmdq-test.o
+ 
+-ifneq ($(wildcard $(src)/cmdq-platform-mt6873.c),)
+-obj-$(CONFIG_MTK_CMDQ_MBOX_EXT) += cmdq-platform-mt6873.o
+-endif
+-ifneq ($(wildcard $(src)/cmdq-platform-mt6853.c),)
+-obj-$(CONFIG_MTK_CMDQ_MBOX_EXT) += cmdq-platform-mt6853.o
+-endif
+-ifneq ($(wildcard $(src)/cmdq-platform-mt6885.c),)
+-obj-$(CONFIG_MTK_CMDQ_MBOX_EXT) += cmdq-platform-mt6885.o
+-endif
+-ifneq ($(wildcard $(src)/cmdq-platform-mt6893.c),)
+-obj-$(CONFIG_MTK_CMDQ_MBOX_EXT) += cmdq-platform-mt6893.o
+-endif
+-ifneq ($(wildcard $(src)/cmdq-platform-mt6983.c),)
+-obj-$(CONFIG_MTK_CMDQ_MBOX_EXT) += cmdq-platform-mt6983.o
+-endif
+-ifneq ($(wildcard $(src)/cmdq-platform-mt6879.c),)
+-obj-$(CONFIG_MTK_CMDQ_MBOX_EXT) += cmdq-platform-mt6879.o
+-endif
+ ifneq ($(wildcard $(src)/cmdq-platform-mt6895.c),)
+ obj-$(CONFIG_MTK_CMDQ_MBOX_EXT) += cmdq-platform-mt6895.o
+-endif
+-ifneq ($(wildcard $(src)/cmdq-platform-mt6855.c),)
+-obj-$(CONFIG_MTK_CMDQ_MBOX_EXT) += cmdq-platform-mt6855.o
+ endif
+\ No newline at end of file
