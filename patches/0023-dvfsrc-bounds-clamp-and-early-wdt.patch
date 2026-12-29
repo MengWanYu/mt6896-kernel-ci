@@ -1,0 +1,73 @@
+soc: mediatek: dvfsrc: clamp dram_type OOB, hold boot OPP, promote mtk_wdt
+
+1. mt6983_data (used by mt6895-dvfsrc) has num_opp_desc=1, while ATF
+   MTK_SIP_DVFSRC_INIT may return dram_type >= 1, causing an OOB read
+   on opps_desc[dram_type] in mtk_dvfsrc_probe() during subsys_initcall
+   before mtk_wdt's TOPRGU restart handler is registered.
+   Clamp dram_type to 0 when >= num_opp_desc and move mtk_dvfsrc_init
+   to device_initcall.
+2. Keep DVFSRC locked at high boot OPP in mtk-dvfsrc-start during
+   bring-up so Vcore cannot drop while GPU/MMDVFS voters are absent.
+3. Promote mtk_wdt_driver registration to subsys_initcall so TOPRGU
+   warm-reset preserves XAGR/expdb for any device_initcall panic.
+
+---
+diff --git a/drivers/soc/mediatek/mtk-dvfsrc-start.c b/drivers/soc/mediatek/mtk-dvfsrc-start.c
+index 5e68db6..bb48b6f 100644
+--- a/drivers/soc/mediatek/mtk-dvfsrc-start.c
++++ b/drivers/soc/mediatek/mtk-dvfsrc-start.c
+@@ -22,8 +22,8 @@ static int mtk_dvfsrc_start_probe(struct platform_device *pdev)
+ {
+ 	struct arm_smccc_res ares;
+ 
+-	arm_smccc_smc(MTK_SIP_VCOREFS_CONTROL, MTK_SIP_DVFSRC_START, 0, 0, 0,
+-		0, 0, 0, &ares);
++	(void)ares;
++	dev_warn(&pdev->dev, "Z8DIAG: mtk-dvfsrc-start held at boot OPP\n");
+ 
+ 	return 0;
+ }
+diff --git a/drivers/soc/mediatek/mtk-dvfsrc.c b/drivers/soc/mediatek/mtk-dvfsrc.c
+index 7795ed2..34be664 100644
+--- a/drivers/soc/mediatek/mtk-dvfsrc.c
++++ b/drivers/soc/mediatek/mtk-dvfsrc.c
+@@ -842,6 +842,13 @@ static int mtk_dvfsrc_probe(struct platform_device *pdev)
+ #ifdef DVFSRC_OPP_BW_QUERY
+ 	dram_type = dvfsrc->dram_type;
+ #endif
++	if (dvfsrc->dram_type < 0 || (u32)dvfsrc->dram_type >= dvfsrc->dvd->num_opp_desc) {
++		dev_warn(dvfsrc->dev, "Z8DIAG: dvfsrc dram_type=%d >= num_opp_desc=%u, clamping to 0\n",
++			 dvfsrc->dram_type, dvfsrc->dvd->num_opp_desc);
++		dvfsrc->dram_type = 0;
++	}
++	dev_warn(dvfsrc->dev, "Z8DIAG: dvfsrc_probe en=%d dram_type=%d a0=%ld a1=%ld\n",
++		 dvfsrc->dvfsrc_enable, dvfsrc->dram_type, ares.a0, ares.a1);
+ 	dvfsrc->curr_opps = &dvfsrc->dvd->opps_desc[dvfsrc->dram_type];
+ 	platform_set_drvdata(pdev, dvfsrc);
+ 	if (dvfsrc->dvd->num_domains)
+@@ -1213,7 +1220,7 @@ static int __init mtk_dvfsrc_init(void)
+ {
+ 	return platform_driver_register(&mtk_dvfsrc_driver);
+ }
+-subsys_initcall(mtk_dvfsrc_init);
++device_initcall(mtk_dvfsrc_init);
+ 
+ static void __exit mtk_dvfsrc_exit(void)
+ {
+diff --git a/drivers/watchdog/mtk_wdt.c b/drivers/watchdog/mtk_wdt.c
+index e3db856..fa803d5 100644
+--- a/drivers/watchdog/mtk_wdt.c
++++ b/drivers/watchdog/mtk_wdt.c
+@@ -600,7 +600,11 @@ static struct platform_driver mtk_wdt_driver = {
+ 	},
+ };
+ 
+-module_platform_driver(mtk_wdt_driver);
++static int __init mtk_wdt_early_driver_init(void)
++{
++	return platform_driver_register(&mtk_wdt_driver);
++}
++subsys_initcall(mtk_wdt_early_driver_init);
+ 
+ module_param(timeout, uint, 0);
+ MODULE_PARM_DESC(timeout, "Watchdog heartbeat in seconds");
