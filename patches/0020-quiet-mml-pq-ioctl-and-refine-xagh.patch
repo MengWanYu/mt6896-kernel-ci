@@ -1,0 +1,77 @@
+bringup: quiet/throttle unknown mml_pq_ioctl spam and refine XAGH filter
+
+Round 8 (run 52543032429) booted 90s with zero panics into OriginOS 5
+userspace, but stock 5.10 vendor PQ daemon spun on incompatible /dev/mml_pq
+ioctl numbers (0xc1d85700..0xc1c85703 vs 7.3 0xc6705701), emitting 1.019 GB
+(13.67M lines) of pr_notice spam and starving CPUs + wrapping XAGR.
+Meanwhile XAGH filled its 3.5 KB buffer on verbose mtk_iommu/emicen lines.
+
+1. Downgrade mml_pq_ioctl entry log from mml_pq_log to mml_pq_msg and sleep
+   500ms interruptibly on unknown ioctl before returning -ENOTTY so 5.10 PQ
+   worker threads idle cleanly at 0% CPU and zero printk spam.
+2. Filter noisy mtk_iommu/emicen/phandle lines out of XAGH so DRM/DSI/panel
+   and MTU3/XSPHY/ADB/HWC/SurfaceFlinger lines are always preserved.
+
+---
+diff --git a/drivers/gpu/drm/mediatek/mml/mtk-mml-pq-core.c b/drivers/gpu/drm/mediatek/mml/mtk-mml-pq-core.c
+index 5038862..02f262a 100644
+--- a/drivers/gpu/drm/mediatek/mml/mtk-mml-pq-core.c
++++ b/drivers/gpu/drm/mediatek/mml/mtk-mml-pq-core.c
+@@ -3,6 +3,7 @@
+  * Copyright (c) 2021 MediaTek Inc.
+  */
+ 
++#include <linux/delay.h>
+ #include <linux/err.h>
+ #include <linux/module.h>
+ #include <linux/miscdevice.h>
+@@ -1815,7 +1816,7 @@ wake_up_rsz_callback_task:
+ static long mml_pq_ioctl(struct file *file, unsigned int cmd,
+ 			  unsigned long arg)
+ {
+-	mml_pq_log("%s called %#x comp_config=%#x", __func__, cmd, MML_PQ_IOC_COMP_CONFIG);
++	mml_pq_msg("%s called %#x comp_config=%#x", __func__, cmd, MML_PQ_IOC_COMP_CONFIG);
+ 	mml_pq_msg("%s tile_init=%#x comp_config=%#x",
+ 		__func__, MML_PQ_IOC_TILE_INIT, MML_PQ_IOC_COMP_CONFIG);
+ 	switch (cmd) {
+@@ -1830,6 +1831,8 @@ static long mml_pq_ioctl(struct file *file, unsigned int cmd,
+ 	case MML_PQ_IOC_WROT_CALLBACK:
+ 		return mml_pq_rsz_callback_ioctl(arg);
+ 	default:
++		if (msleep_interruptible(500))
++			return -ERESTARTSYS;
+ 		return -ENOTTY;
+ 	}
+ }
+diff --git a/drivers/misc/xaga-marker-writer.c b/drivers/misc/xaga-marker-writer.c
+index 08ffe05..a459f5b 100644
+--- a/drivers/misc/xaga-marker-writer.c
++++ b/drivers/misc/xaga-marker-writer.c
+@@ -179,15 +179,23 @@ static u32 xaga_head_len;
+ 
+ static bool xaga_head_want(const char *buf, int n)
+ {
++	static const char * const skip[] = {
++		"Adding to iommu group", "Get iommu bank", "mtk_iommu_probe,",
++		"emicen_drv", "could not find phandle", "mml_pq_ioctl",
++	};
+ 	static const char * const keys[] = {
+ 		"mtu3", "xsphy", "gadget", "pullup", "adbd", "ffs", "11201000",
+-		"drm", "dsi", "nt36672", "panel", "dma_heap", "mtk_mm",
+-		"iommu", "mtk-smi", "mmsys", "cmdq", "mml", "LKFB", "XAGA-WDT",
+-		"deferred probe", "failed with error", "hwcomposer", "surfaceflinger",
+-		"bootanim", "system_server", "zygote",
++		"drm", "dsi", "nt36672", "panel", "[DISP]", "crtc", "card0",
++		"dma_heap", "mtk_mm", "LKFB", "XAGA-WDT", "deferred probe",
++		"failed with error", "hwcomposer", "surfaceflinger", "bootanim",
++		"system_server", "zygote", "boot_completed", "Oops", "Kernel panic",
+ 	};
+ 	int i;
+ 
++	for (i = 0; i < ARRAY_SIZE(skip); i++) {
++		if (strnstr(buf, skip[i], n))
++			return false;
++	}
+ 	for (i = 0; i < ARRAY_SIZE(keys); i++) {
+ 		if (strnstr(buf, keys[i], n))
+ 			return true;
