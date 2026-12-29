@@ -1,0 +1,61 @@
+interconnect: mediatek: rename mtk-emi tracepoint to avoid built-in clash
+
+Both drivers/regulator/mtk-dvfsrc-regulator-trace.h and
+drivers/interconnect/mediatek/mtk-dvfsrc-icc-trace.h define the
+mtk_pm_qos_update_request tracepoint. When both drivers are built-in
+(=y), ld.lld fails with duplicate __tracepoint_mtk_pm_qos_update_request.
+
+Rename mtk-emi's copy to mtk_emi_pm_qos_update_request.
+
+---
+diff --git a/drivers/interconnect/mediatek/mtk-dvfsrc-icc-trace.h b/drivers/interconnect/mediatek/mtk-dvfsrc-icc-trace.h
+index 17eea57..9cf76d6 100644
+--- a/drivers/interconnect/mediatek/mtk-dvfsrc-icc-trace.h
++++ b/drivers/interconnect/mediatek/mtk-dvfsrc-icc-trace.h
+@@ -39,7 +39,7 @@ DECLARE_EVENT_CLASS(mtk_pm_qos_request,
+ 		   __entry->owner)
+ );
+ 
+-DEFINE_EVENT(mtk_pm_qos_request, mtk_pm_qos_update_request,
++DEFINE_EVENT(mtk_pm_qos_request, mtk_emi_pm_qos_update_request,
+ 
+ 	TP_PROTO(int mtk_pm_qos_class, s32 value, const char *owner),
+ 
+diff --git a/drivers/interconnect/mediatek/mtk-emi.c b/drivers/interconnect/mediatek/mtk-emi.c
+index 8209095..4562652 100644
+--- a/drivers/interconnect/mediatek/mtk-emi.c
++++ b/drivers/interconnect/mediatek/mtk-emi.c
+@@ -212,10 +212,10 @@ static void emi_icc_trace_bw_consumers(struct icc_node *n, bool is_hrt)
+ 		if (!r->dev)
+ 			continue;
+ 		if (is_hrt)
+-			trace_mtk_pm_qos_update_request(150, r->avg_bw / 1000, dev_name(r->dev));
++			trace_mtk_emi_pm_qos_update_request(150, r->avg_bw / 1000, dev_name(r->dev));
+ 		else {
+-			trace_mtk_pm_qos_update_request(130, r->avg_bw / 1000, dev_name(r->dev));
+-			trace_mtk_pm_qos_update_request(140, r->peak_bw / 1000, dev_name(r->dev));
++			trace_mtk_emi_pm_qos_update_request(130, r->avg_bw / 1000, dev_name(r->dev));
++			trace_mtk_emi_pm_qos_update_request(140, r->peak_bw / 1000, dev_name(r->dev));
+ 		}
+ 	}
+ }
+@@ -252,8 +252,8 @@ static int emi_icc_set(struct icc_node *src, struct icc_node *dst)
+ 					MTK_DVFSRC_CMD_BW_REQUEST,
+ 					node->sum_avg);
+ #if IS_ENABLED(CONFIG_MTK_DVFSRC_HELPER)
+-		trace_mtk_pm_qos_update_request(30, src->avg_bw / 1000, src->name);
+-		trace_mtk_pm_qos_update_request(40, src->peak_bw / 1000, src->name);
++		trace_mtk_emi_pm_qos_update_request(30, src->avg_bw / 1000, src->name);
++		trace_mtk_emi_pm_qos_update_request(40, src->peak_bw / 1000, src->name);
+ 		if (strcmp(src->name, "dbgif") == 0)
+ 			emi_icc_trace_bw_consumers(dst, false);
+ #endif
+@@ -262,7 +262,7 @@ static int emi_icc_set(struct icc_node *src, struct icc_node *dst)
+ 					MTK_DVFSRC_CMD_HRTBW_REQUEST,
+ 					node->sum_avg);
+ #if IS_ENABLED(CONFIG_MTK_DVFSRC_HELPER)
+-		trace_mtk_pm_qos_update_request(50, src->avg_bw / 1000, src->name);
++		trace_mtk_emi_pm_qos_update_request(50, src->avg_bw / 1000, src->name);
+ 		if (strcmp(src->name, "hrt_dbgif") == 0)
+ 			emi_icc_trace_bw_consumers(dst, true);
+ #endif
