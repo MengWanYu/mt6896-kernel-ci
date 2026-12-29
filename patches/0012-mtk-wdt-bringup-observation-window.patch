@@ -1,18 +1,16 @@
 From: z8-bringup <ci@local>
-Subject: [PATCH] watchdog: mtk_wdt: keep silicon TOPRGU armed across bring-up observation window
+Subject: [PATCH] watchdog: mtk_wdt: keep silicon TOPRGU armed (default 90s) across bring-up window
 
-Replace delayed_work with a continuous hardware TOPRGU heartbeat kthread
-(`xaga_wdt_pet`) when `mtk_wdt.bringup_reboot_sec > 0`:
-- Keeps silicon TOPRGU armed (31 s) past late_initcall and pets every 10 s.
-- If the kernel hard-freezes at any point, TOPRGU resets in <=31 s with DRAM
-  preserved so PL_LOG_STORE flushes XAGR into expdb.
-- When the observation window expires, logs an emergency marker, sets a 3 s
-  TOPRGU backup, and calls emergency_restart().
-- Writing 0 to /sys/module/mtk_wdt/parameters/bringup_reboot_sec over ADB
-  disarms TOPRGU and exits the kthread cleanly.
+Default bringup_reboot_sec to 90 directly in C (do not rely on CONFIG_CMDLINE,
+which CONFIG_CMDLINE_FROM_BOOTLOADER ignores when LK passes bootargs).
+Keeps silicon TOPRGU armed (31s) past late_initcall and pets every 10s from
+xaga_wdt_pet; if the kernel hard-freezes at any point, TOPRGU warm-resets in
+<=31s preserving DRAM for expdb XAGR capture. On 90s expiry, logs an emergency
+marker, sets a 3s TOPRGU backup, and calls emergency_restart(). Writing 0 to
+/sys/module/mtk_wdt/parameters/bringup_reboot_sec over ADB disarms cleanly.
 ---
 diff --git a/drivers/watchdog/mtk_wdt.c b/drivers/watchdog/mtk_wdt.c
-index 69ae658..cc80b05 100644
+index 69ae658..e3db856 100644
 --- a/drivers/watchdog/mtk_wdt.c
 +++ b/drivers/watchdog/mtk_wdt.c
 @@ -31,6 +31,9 @@
@@ -29,7 +27,7 @@ index 69ae658..cc80b05 100644
  /* z8 bring-up: 早期窗口武装用的全局指针（probe 里赋值，late_initcall 里解除） */
  static struct mtk_wdt_dev *mtk_wdt_early;
  
-+static unsigned int bringup_reboot_sec;
++static unsigned int bringup_reboot_sec = 90;
 +module_param(bringup_reboot_sec, uint, 0644);
 +MODULE_PARM_DESC(bringup_reboot_sec,
 +		 "Hardware TOPRGU observation window in sec (0=off; write 0 via sysfs to disarm)");

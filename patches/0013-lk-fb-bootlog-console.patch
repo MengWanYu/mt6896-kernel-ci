@@ -1,0 +1,318 @@
+From: z8-bringup <ci@local>
+Subject: [PATCH] bringup: keep DISP power domains alive and mirror kernel boot logs onto LK framebuffer
+
+1. Default pd_ignore_unused = true in drivers/pmdomain/core.c (twin of 0003
+   clk_ignore_unused) so LK's active DISP0/DISP1 DSI video pipeline stays on
+   past late_initcall_sync before DRM_MEDIATEK_V2 takes over.
+2. Mirror every XAGR printk line directly onto LK's active framebuffer from
+   /chosen/atag,videolfb (1080x2388, stride 1088, BGRA8888) at 2x VGA8x16
+   (16x32 px, color-coded, deadlock-free trylock ring-scroll) starting at
+   core_initcall — bypasses console=tty0 and loglevel=4 filtering.
+---
+diff --git a/drivers/misc/xaga-marker-writer.c b/drivers/misc/xaga-marker-writer.c
+index 941cb6f..340003d 100644
+--- a/drivers/misc/xaga-marker-writer.c
++++ b/drivers/misc/xaga-marker-writer.c
+@@ -43,6 +43,9 @@
+ #include <linux/utsname.h>
+ #include <linux/string.h>
+ #include <linux/bitops.h>
++#include <linux/font.h>
++#include <linux/of.h>
++#include <linux/spinlock.h>
+ 
+ #include <asm/cacheflush.h>
+ 
+@@ -159,6 +162,8 @@ void xaga_marker_event(u32 code, u32 arg)
+ }
+ EXPORT_SYMBOL_GPL(xaga_marker_event);
+ 
++static void xaga_lkfb_write(const char *s, int n);
++
+ static void xaga_marker_ring_write(const char *buf, int n)
+ {
+ 	void __iomem *ring;
+@@ -184,6 +189,7 @@ static void xaga_marker_ring_write(const char *buf, int n)
+ 	if (xaga_direct_map)
+ 		dcache_clean_poc((unsigned long)xaga_mr_base,
+ 				 (unsigned long)xaga_mr_base + XAGA_MRDUMP_SZ);
++	xaga_lkfb_write(buf, n);
+ }
+ 
+ void xaga_marker_put(const char *fmt, ...)
+@@ -284,6 +290,254 @@ static struct notifier_block xaga_marker_nb = {
+ 	.notifier_call = xaga_marker_module_nb,
+ };
+ 
++
++/*
++ * Live on-screen boot log mirror on LK's active video-mode framebuffer.
++ * Reads /chosen/atag,videolfb (fb_base, vram) passed by MTK LK, maps it
++ * (WC first, WB + dcache_clean_poc fallback for reserved System RAM), and
++ * mirrors every line written to XAGR at 2x VGA8x16 (16x32 px) using fast
++ * ring-scroll (no 10 MB memmove) and trylock (deadlock-free in panic/IRQ).
++ */
++struct xaga_tag_videolfb {
++	u64 fb_base;
++	u32 islcmfound;
++	u32 fps;
++	u32 vram;
++	u32 first_exdma;
++};
++
++#define LKFB_W		1080U
++#define LKFB_STRIDE	1088U	/* MTK_FB_ALIGNMENT = 32 px */
++#define LKFB_H		2388U
++#define LKFB_BPP	4U
++#define LKFB_SIZE	(LKFB_STRIDE * LKFB_H * LKFB_BPP)
++#define LKFB_SCALE	2U
++#define LKFB_CW		(8U * LKFB_SCALE)
++#define LKFB_CH		(16U * LKFB_SCALE)
++#define LKFB_X0		28U
++#define LKFB_Y0		112U
++#define LKFB_COLS	((LKFB_W - 2U * LKFB_X0) / LKFB_CW)
++#define LKFB_ROWS	((LKFB_H - LKFB_Y0 - 96U) / LKFB_CH)
++
++#define LKFB_BG		0xFF0A101CU
++#define LKFB_FG_DEF	0xFFE8F0FFU
++#define LKFB_FG_ERR	0xFFFF5555U
++#define LKFB_FG_WARN	0xFFFFDD55U
++#define LKFB_FG_OK	0xFF66FF99U
++#define LKFB_FG_HDR	0xFF55DDFFU
++#define LKFB_BAR	0xFF22CC66U
++
++static u32 *lkfb_mem;
++static bool lkfb_need_flush;
++static unsigned int lkfb_row;
++static unsigned int lkfb_col;
++static DEFINE_RAW_SPINLOCK(lkfb_lock);
++
++static inline void lkfb_flush_rows(unsigned int y_start, unsigned int y_cnt)
++{
++	unsigned long start, end;
++
++	if (!lkfb_mem)
++		return;
++	if (!lkfb_need_flush) {
++		wmb();
++		return;
++	}
++	if (y_start >= LKFB_H)
++		return;
++	if (y_start + y_cnt > LKFB_H)
++		y_cnt = LKFB_H - y_start;
++	start = (unsigned long)(lkfb_mem + y_start * LKFB_STRIDE);
++	end = (unsigned long)(lkfb_mem + (y_start + y_cnt) * LKFB_STRIDE);
++	dcache_clean_poc(start, end);
++}
++
++static void lkfb_clear_band(unsigned int y_start, unsigned int y_cnt, u32 color)
++{
++	unsigned int y, x;
++
++	if (y_start >= LKFB_H)
++		return;
++	if (y_start + y_cnt > LKFB_H)
++		y_cnt = LKFB_H - y_start;
++	for (y = y_start; y < y_start + y_cnt; y++) {
++		u32 *dst = lkfb_mem + y * LKFB_STRIDE;
++
++		for (x = 0; x < LKFB_W; x++)
++			dst[x] = color;
++	}
++	lkfb_flush_rows(y_start, y_cnt);
++}
++
++static void lkfb_draw_glyph(unsigned int px, unsigned int py, unsigned char ch,
++			    u32 fg, u32 bg)
++{
++	const u8 *glyph = (const u8 *)font_vga_8x16.data + ((unsigned int)ch * 16U);
++	unsigned int gy, gx, sy, sx;
++
++	if (px + LKFB_CW > LKFB_W || py + LKFB_CH > LKFB_H)
++		return;
++	for (gy = 0; gy < 16U; gy++) {
++		u8 bits = glyph[gy];
++
++		for (sy = 0; sy < LKFB_SCALE; sy++) {
++			u32 *dst = lkfb_mem + (py + gy * LKFB_SCALE + sy) * LKFB_STRIDE + px;
++
++			for (gx = 0; gx < 8U; gx++) {
++				u32 c = (bits & (0x80U >> gx)) ? fg : bg;
++
++				for (sx = 0; sx < LKFB_SCALE; sx++)
++					dst[gx * LKFB_SCALE + sx] = c;
++			}
++		}
++	}
++}
++
++static void lkfb_newline_locked(void)
++{
++	unsigned int y_cur, y_next;
++
++	y_cur = LKFB_Y0 + lkfb_row * LKFB_CH;
++	lkfb_flush_rows(y_cur, LKFB_CH);
++
++	lkfb_col = 0;
++	lkfb_row = (lkfb_row + 1U) % LKFB_ROWS;
++	y_next = LKFB_Y0 + lkfb_row * LKFB_CH;
++
++	lkfb_clear_band(y_next, LKFB_CH, LKFB_BG);
++	if (lkfb_row + 1U < LKFB_ROWS) {
++		unsigned int y_bar = y_next + LKFB_CH;
++
++		lkfb_clear_band(y_bar, 4U, LKFB_BAR);
++		lkfb_clear_band(y_bar + 4U, LKFB_CH - 4U, LKFB_BG);
++	}
++}
++
++static u32 lkfb_pick_color(const char *s, int n, char kern_lvl)
++{
++	if (kern_lvl >= '0' && kern_lvl <= '3')
++		return LKFB_FG_ERR;
++	if (kern_lvl == '4')
++		return LKFB_FG_WARN;
++	if (strnstr(s, "panic", n) || strnstr(s, "BUG", n) ||
++	    strnstr(s, "UBSAN", n) || strnstr(s, "Oops", n) ||
++	    strnstr(s, "Call trace", n) || strnstr(s, "Failed", n))
++		return LKFB_FG_ERR;
++	if (strnstr(s, "XAGA-WDT", n) || strnstr(s, "WARN", n))
++		return LKFB_FG_WARN;
++	if (strnstr(s, "XAGA", n) || strnstr(s, "mtu3", n) ||
++	    strnstr(s, "mcDrv", n) || strnstr(s, "vold", n) ||
++	    strnstr(s, "LKFB", n))
++		return LKFB_FG_OK;
++	return LKFB_FG_DEF;
++}
++
++static void xaga_lkfb_write(const char *s, int n)
++{
++	unsigned long flags;
++	char kern_lvl = 0;
++	u32 fg;
++	int i = 0;
++
++	if (!READ_ONCE(lkfb_mem) || !s || n <= 0)
++		return;
++	/* Strip KERN_SOH ('\001') + level byte that vprintk_emit prepends */
++	if (n >= 2 && s[0] == '\001') {
++		kern_lvl = s[1];
++		s += 2;
++		n -= 2;
++		if (n <= 0)
++			return;
++	}
++	if (!raw_spin_trylock_irqsave(&lkfb_lock, flags))
++		return;
++
++	fg = lkfb_pick_color(s, n, kern_lvl);
++	for (i = 0; i < n; i++) {
++		unsigned char c = (unsigned char)s[i];
++
++		if (c == '\r')
++			continue;
++		if (c == '\n') {
++			lkfb_newline_locked();
++			continue;
++		}
++		if (c == '\t')
++			c = ' ';
++		if (c < 0x20 || c > 0x7E)
++			continue;
++		if (lkfb_col >= LKFB_COLS)
++			lkfb_newline_locked();
++		lkfb_draw_glyph(LKFB_X0 + lkfb_col * LKFB_CW,
++				LKFB_Y0 + lkfb_row * LKFB_CH, c, fg, LKFB_BG);
++		lkfb_col++;
++	}
++	lkfb_flush_rows(LKFB_Y0 + lkfb_row * LKFB_CH, LKFB_CH);
++	raw_spin_unlock_irqrestore(&lkfb_lock, flags);
++}
++
++static void __init lkfb_draw_banner(phys_addr_t fb_base)
++{
++	char hdr[64];
++	int len, i;
++
++	lkfb_clear_band(0, LKFB_H, LKFB_BG);
++	len = scnprintf(hdr, sizeof(hdr),
++			"iQOO Z8 Linux 7.3 Live Boot Log | fb=0x%llx WDT=90s",
++			(unsigned long long)fb_base);
++	for (i = 0; i < len && i < (int)LKFB_COLS; i++)
++		lkfb_draw_glyph(LKFB_X0 + (unsigned int)i * LKFB_CW, 64U,
++				(unsigned char)hdr[i], LKFB_FG_HDR, LKFB_BG);
++	lkfb_flush_rows(64U, LKFB_CH);
++	lkfb_clear_band(100U, 4U, LKFB_FG_HDR);
++}
++
++static void __init xaga_lkfb_init(void)
++{
++	struct device_node *chosen;
++	const struct xaga_tag_videolfb *tag;
++	int prop_len = 0;
++	phys_addr_t fb_base;
++	u32 vram;
++	void *va;
++
++	chosen = of_find_node_by_path("/chosen");
++	if (!chosen)
++		return;
++	tag = of_get_property(chosen, "atag,videolfb", &prop_len);
++	of_node_put(chosen);
++	if (!tag || prop_len < (int)sizeof(*tag)) {
++		xaga_marker_put("LKFB: no atag,videolfb (len=%d)\n", prop_len);
++		return;
++	}
++
++	fb_base = (phys_addr_t)tag->fb_base;
++	vram = tag->vram;
++	if (fb_base < 0x40000000ULL || vram < LKFB_SIZE) {
++		xaga_marker_put("LKFB: bad tag fb_base=0x%llx vram=%u\n",
++				(unsigned long long)fb_base, vram);
++		return;
++	}
++
++	va = memremap(fb_base, LKFB_SIZE, MEMREMAP_WC);
++	if (va) {
++		lkfb_need_flush = false;
++	} else {
++		va = memremap(fb_base, LKFB_SIZE, MEMREMAP_WB);
++		if (!va) {
++			xaga_marker_put("LKFB: memremap failed for 0x%llx\n",
++					(unsigned long long)fb_base);
++			return;
++		}
++		lkfb_need_flush = true;
++	}
++
++	lkfb_mem = (u32 *)va;
++	lkfb_draw_banner(fb_base);
++	xaga_marker_put("LKFB: live boot log armed fb=0x%llx vram=%u flush=%d\n",
++			(unsigned long long)fb_base, vram, lkfb_need_flush);
++}
++
+ static int __init xaga_marker_w_late_init(void)
+ {
+ 	void *perm;
+@@ -311,6 +565,7 @@ static int __init xaga_marker_w_late_init(void)
+ 	}
+ 	xaga_marker_put("marker writer built-in init\n");
+ 	register_module_notifier(&xaga_marker_nb);
++	xaga_lkfb_init();
+ 	xaga_marker_milestone(XAGA_MIL_KERNEL_LATE);
+ 	return 0;
+ }
+diff --git a/drivers/pmdomain/core.c b/drivers/pmdomain/core.c
+index 052ec47..27f92f9 100644
+--- a/drivers/pmdomain/core.c
++++ b/drivers/pmdomain/core.c
+@@ -1353,7 +1353,7 @@ err_poweroff:
+ 	return ret;
+ }
+ 
+-static bool pd_ignore_unused;
++static bool pd_ignore_unused = true;
+ static int __init pd_ignore_unused_setup(char *__unused)
+ {
+ 	pd_ignore_unused = true;
