@@ -1,0 +1,145 @@
+From: z8-bringup <ci@local>
+Subject: [PATCH] bringup: preserve filtered early boot log (XAGH) and promote mtu3 gadget logs to warn
+
+1. Store filtered critical bring-up lines (mtu3/xsphy/gadget/adbd/drm/dsi/
+   nt36672/dma_heap/iommu/smi/mmsys/cmdq/hwcomposer/deferred probe) in the
+   unused 0x0200..0x0FFF XAGR header area ("XAGH") so userspace log spam
+   can never overwrite early probe evidence.
+2. Promote mtu3_probe, mtu3_gadget_start, mtu3_gadget_pullup, and
+   mtu3_dev_on_off to dev_warn so USB gadget bind/pullup state is always
+   visible even with loglevel=4.
+---
+diff --git a/drivers/misc/xaga-marker-writer.c b/drivers/misc/xaga-marker-writer.c
+index 340003d..08ffe05 100644
+--- a/drivers/misc/xaga-marker-writer.c
++++ b/drivers/misc/xaga-marker-writer.c
+@@ -164,6 +164,62 @@ EXPORT_SYMBOL_GPL(xaga_marker_event);
+ 
+ static void xaga_lkfb_write(const char *s, int n);
+ 
++/*
++ * Filtered non-wrapping early-boot log (XAGH) in unused header 0x0200..0x0FFF.
++ * Preserves critical USB/DRM/DMA-BUF/IOMMU/panel/init lines even when userspace
++ * wraps the 56 KB XAGR text ring at 0x2000.
++ */
++#define XAGA_HEAD_MAGIC_OFF	0x0200U
++#define XAGA_HEAD_LEN_OFF	0x0204U
++#define XAGA_HEAD_DATA_OFF	0x0210U
++#define XAGA_HEAD_DATA_CAP	(0x1000U - XAGA_HEAD_DATA_OFF)
++#define XAGA_HEAD_MAGIC		0x48474158UL	/* "XAGH" */
++
++static u32 xaga_head_len;
++
++static bool xaga_head_want(const char *buf, int n)
++{
++	static const char * const keys[] = {
++		"mtu3", "xsphy", "gadget", "pullup", "adbd", "ffs", "11201000",
++		"drm", "dsi", "nt36672", "panel", "dma_heap", "mtk_mm",
++		"iommu", "mtk-smi", "mmsys", "cmdq", "mml", "LKFB", "XAGA-WDT",
++		"deferred probe", "failed with error", "hwcomposer", "surfaceflinger",
++		"bootanim", "system_server", "zygote",
++	};
++	int i;
++
++	for (i = 0; i < ARRAY_SIZE(keys); i++) {
++		if (strnstr(buf, keys[i], n))
++			return true;
++	}
++	return false;
++}
++
++static void xaga_head_init(void)
++{
++	if (!xaga_mr_base)
++		return;
++	xaga_head_len = 0;
++	writel(XAGA_HEAD_MAGIC, xaga_mr_base + XAGA_HEAD_MAGIC_OFF);
++	writel(0, xaga_mr_base + XAGA_HEAD_LEN_OFF);
++}
++
++static void xaga_head_record(const char *buf, int n)
++{
++	u32 cap = XAGA_HEAD_DATA_CAP;
++	int i;
++
++	if (!xaga_mr_base || xaga_head_len >= cap || n <= 0)
++		return;
++	if (!xaga_head_want(buf, n))
++		return;
++	for (i = 0; i < n && xaga_head_len < cap; i++) {
++		writeb(buf[i], xaga_mr_base + XAGA_HEAD_DATA_OFF + xaga_head_len);
++		xaga_head_len++;
++	}
++	writel(xaga_head_len, xaga_mr_base + XAGA_HEAD_LEN_OFF);
++}
++
+ static void xaga_marker_ring_write(const char *buf, int n)
+ {
+ 	void __iomem *ring;
+@@ -186,6 +242,7 @@ static void xaga_marker_ring_write(const char *buf, int n)
+ 	 * NOT flush the CPU cache, so push the writes to DRAM now or the
+ 	 * ring is lost before LK can restore it into expdb.
+ 	 */
++	xaga_head_record(buf, n);
+ 	if (xaga_direct_map)
+ 		dcache_clean_poc((unsigned long)xaga_mr_base,
+ 				 (unsigned long)xaga_mr_base + XAGA_MRDUMP_SZ);
+@@ -265,6 +322,7 @@ void __init xaga_marker_early_init(void)
+ 	writel(0, xaga_mr_base + 0x0008);
+ 	writel(0, xaga_mr_base + 0x1000);
+ 	xaga_tm_init();
++	xaga_head_init();
+ 	pr_info("xaga-marker-writer: XAGR ring armed at 0x%08lx\n",
+ 		XAGA_MRDUMP_PA);
+ 	xaga_marker_stage(1);
+diff --git a/drivers/usb/mtu3/mtu3_core.c b/drivers/usb/mtu3/mtu3_core.c
+index 7a6d888..f9ec983 100644
+--- a/drivers/usb/mtu3/mtu3_core.c
++++ b/drivers/usb/mtu3/mtu3_core.c
+@@ -346,7 +346,7 @@ void mtu3_dev_on_off(struct mtu3 *mtu, int is_on)
+ 	else
+ 		mtu3_hs_softconn_set(mtu, is_on);
+ 
+-	dev_info(mtu->dev, "gadget (%s) pullup D%s\n",
++	dev_warn(mtu->dev, "gadget (%s) pullup D%s\n",
+ 		usb_speed_string(mtu->speed), is_on ? "+" : "-");
+ }
+ 
+diff --git a/drivers/usb/mtu3/mtu3_gadget.c b/drivers/usb/mtu3/mtu3_gadget.c
+index b0ad0d0..7661d75 100644
+--- a/drivers/usb/mtu3/mtu3_gadget.c
++++ b/drivers/usb/mtu3/mtu3_gadget.c
+@@ -514,8 +514,8 @@ static int mtu3_gadget_pullup(struct usb_gadget *gadget, int is_on)
+ 	struct mtu3 *mtu = gadget_to_mtu3(gadget);
+ 	unsigned long flags;
+ 
+-	dev_dbg(mtu->dev, "%s (%s) for %sactive device\n", __func__,
+-		str_on_off(is_on), mtu->is_active ? "" : "in");
++	dev_warn(mtu->dev, "%s (%s) for %sactive device (softconn=%d)\n", __func__,
++		 str_on_off(is_on), mtu->is_active ? "" : "in", mtu->softconnect);
+ 
+ 	pm_runtime_get_sync(mtu->dev);
+ 
+@@ -553,7 +553,8 @@ static int mtu3_gadget_start(struct usb_gadget *gadget,
+ 		return -EBUSY;
+ 	}
+ 
+-	dev_dbg(mtu->dev, "bind driver %s\n", driver->function);
++	dev_warn(mtu->dev, "mtu3_gadget_start: bind driver %s dr_mode=%d\n",
++		 driver->function, mtu->ssusb->dr_mode);
+ 	pm_runtime_get_sync(mtu->dev);
+ 
+ 	spin_lock_irqsave(&mtu->lock, flags);
+diff --git a/drivers/usb/mtu3/mtu3_plat.c b/drivers/usb/mtu3/mtu3_plat.c
+index a44c153..89d1e9c 100644
+--- a/drivers/usb/mtu3/mtu3_plat.c
++++ b/drivers/usb/mtu3/mtu3_plat.c
+@@ -533,6 +533,8 @@ static int mtu3_probe(struct platform_device *pdev)
+ 
+ 	/* default as host */
+ 	ssusb->is_host = !(ssusb->dr_mode == USB_DR_MODE_PERIPHERAL);
++	dev_warn(dev, "mtu3_probe: dr_mode=%d is_host=%d force_vbus=%d\n",
++		 ssusb->dr_mode, ssusb->is_host, ssusb->force_vbus);
+ 
+ 	switch (ssusb->dr_mode) {
+ 	case USB_DR_MODE_PERIPHERAL:
