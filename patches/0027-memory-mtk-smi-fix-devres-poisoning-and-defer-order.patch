@@ -1,0 +1,156 @@
+memory: mtk-smi: probe suppliers before devm_* and stop foreign devres
+
+Round 15 (d57e0b7289127703, 0x7f83000, 116810) shows every smi_larb*
+and smi_common* device failing with "Resources present before probing"
+(-EBUSY in really_probe), leaving dev_get_drvdata() NULL so that
+mtk_smi_larb_bw_set+0x24 oopses in mtk_drm_bind via mtk_mmqos_set during
+mtk_drm_crtc_first_enable.
+
+Two poisoners: (1) mtk_smi_larb_probe()/mtk_smi_common_probe() allocate
+devm_* resources first and only then discover the mediatek,smi supplier
+has no drvdata and return -EPROBE_DEFER - this kernel keeps devres across
+a deferred probe, so the retry hits the dd.c devres guard and the device
+is permanently unbindable; (2) mmqos-mtk.c attaches devm_regulator_get()
+devres to the smi-common devices, which probe later.
+
+- Check mediatek,smi suppliers before the first devm_* allocation in the
+  smi common, larb (and smi-pd) probes.
+- Use a non-devm regulator_get() in mmqos for the comm devices.
+- Guard mtk_smi_larb_bw_set()/mtk_smi_common_bw_set() against unbound drvdata.
+- Bump MAX_INIT_POWER_ON_DEV from 5 to 16: with SMI finally binding, the
+  init-power-on paths run for the first time and the Z8 DT lists more
+  init-power-on nodes (5 in vendor_boot, 0 in dtbo).
+
+---
+diff --git a/drivers/interconnect/mediatek/mmqos-mtk.c b/drivers/interconnect/mediatek/mmqos-mtk.c
+index 6cc3a3e..f950715 100644
+--- a/drivers/interconnect/mediatek/mmqos-mtk.c
++++ b/drivers/interconnect/mediatek/mmqos-mtk.c
+@@ -619,9 +619,13 @@ int mtk_mmqos_probe(struct platform_device *pdev)
+ 			else
+ 				pr_notice("comm(%d) pdev is null\n",
+ 					  MASK_8(node->id));
++			/* Z8: no devm_* on a foreign device. dd.c refuses to probe any
++			 * device that already holds devres, and smi-common probes after
++			 * mmqos, so a devm regulator here leaves it dead (-EBUSY).
++			 */
+ 			comm_node->comm_reg =
+-				devm_regulator_get(comm_node->comm_dev,
+-						   "dvfsrc-vcore");
++				regulator_get(comm_node->comm_dev,
++					       "dvfsrc-vcore");
+ 			if (IS_ERR_OR_NULL(comm_node->comm_reg)) {
+ 				pr_notice("get common(%d) reg fail\n",
+ 				  MASK_8(node->id));
+diff --git a/drivers/memory/mtk-smi.c b/drivers/memory/mtk-smi.c
+index 5591b4d..a0df8ce 100644
+--- a/drivers/memory/mtk-smi.c
++++ b/drivers/memory/mtk-smi.c
+@@ -205,7 +205,7 @@ enum smi_log_level {
+ 	log_pd_callback,
+ };
+ 
+-#define MAX_INIT_POWER_ON_DEV	(5)
++#define MAX_INIT_POWER_ON_DEV	(16)  /* Z8: init-power-on paths run once SMI binds; 5 was too small */
+ static struct mtk_smi *init_power_on_dev[MAX_INIT_POWER_ON_DEV];
+ static unsigned int init_power_on_num;
+ 
+@@ -313,7 +313,18 @@ EXPORT_SYMBOL_GPL(mtk_smi_larb_clamp);
+ void mtk_smi_common_bw_set(struct device *dev, const u32 port, const u32 val)
+ {
+ 	struct mtk_smi_larb *larb = dev_get_drvdata(dev);
+-	struct mtk_smi *common = dev_get_drvdata(larb->smi_common);
++	struct mtk_smi *common;
++
++	/* Z8: smi drivers may still be unbound during bringup; never oops */
++	if (!larb || !larb->smi_common) {
++		dev_err_once(dev, "%s: smi larb driver not bound\n", __func__);
++		return;
++	}
++	common = dev_get_drvdata(larb->smi_common);
++	if (!common) {
++		dev_err_once(dev, "%s: smi common driver not bound\n", __func__);
++		return;
++	}
+ 
+ 	if (port >= SMI_COMMON_LARB_NR_MAX) { /* max: 8 input larbs. */
+ 		dev_err(dev, "%s port invalid:%d, val:%u.\n", __func__,
+@@ -335,6 +346,12 @@ void mtk_smi_larb_bw_set(struct device *dev, const u32 port, const u32 val)
+ {
+ 	struct mtk_smi_larb *larb = dev_get_drvdata(dev);
+ 
++	/* Z8: smi drivers may still be unbound during bringup; never oops */
++	if (!larb) {
++		dev_err_once(dev, "%s: smi larb driver not bound\n", __func__);
++		return;
++	}
++
+ 	if (port >= SMI_LARB_PORT_NR_MAX) { /* max: 32 ports for a larb */
+ 		dev_err(dev, "%s port invalid:%d, val:%u.\n", __func__,
+ 			port, val);
+@@ -1595,6 +1612,19 @@ static int mtk_smi_larb_probe(struct platform_device *pdev)
+ 	struct device_link *link;
+ 	int ret, i;
+ 
++	/* Z8: supplier check must run before the first devm_* allocation,
++	 * see mtk_smi_common_probe().
++	 */
++	for (i = 0; i < LARB_MAX_COMMON; i++) {
++		smi_node = of_parse_phandle(dev->of_node, "mediatek,smi", i);
++		if (!smi_node)
++			break;
++		smi_pdev = of_find_device_by_node(smi_node);
++		of_node_put(smi_node);
++		if (smi_pdev && !platform_get_drvdata(smi_pdev))
++			return -EPROBE_DEFER;
++	}
++
+ 	larb = devm_kzalloc(dev, sizeof(*larb), GFP_KERNEL);
+ 	if (!larb)
+ 		return -ENOMEM;
+@@ -2197,7 +2227,24 @@ static int mtk_smi_common_probe(struct platform_device *pdev)
+ 	struct device_node *smi_node;
+ 	struct platform_device *smi_pdev;
+ 	struct device_link *link;
+-	int ret;
++	int ret, i;
++
++	/*
++	 * Z8: dd.c rejects probing a device that already holds devres and
++	 * devres survives a deferred probe, so any -EPROBE_DEFER returned
++	 * after a devm_* call leaves this device permanently unbindable
++	 * ("Resources present before probing", -EBUSY). Check the
++	 * mediatek,smi suppliers before the first allocation below.
++	 */
++	for (i = 0; i < 2; i++) {
++		smi_node = of_parse_phandle(dev->of_node, "mediatek,smi", i);
++		if (!smi_node)
++			break;
++		smi_pdev = of_find_device_by_node(smi_node);
++		of_node_put(smi_node);
++		if (smi_pdev && !platform_get_drvdata(smi_pdev))
++			return -EPROBE_DEFER;
++	}
+ 
+ 	common = devm_kzalloc(dev, sizeof(*common), GFP_KERNEL);
+ 	if (!common)
+@@ -2411,6 +2458,19 @@ static int mtk_smi_pd_probe(struct platform_device *pdev)
+ 	int ret, i;
+ 	u32 reset_tmp, reset_num, offset;
+ 
++	/* Z8: supplier check must run before the first devm_* allocation,
++	 * see mtk_smi_common_probe().
++	 */
++	for (i = 0; i < MAX_COMMON_FOR_CLAMP; i++) {
++		smi_node = of_parse_phandle(dev->of_node, "mediatek,smi", i);
++		if (!smi_node)
++			break;
++		smi_pdev = of_find_device_by_node(smi_node);
++		of_node_put(smi_node);
++		if (smi_pdev && !platform_get_drvdata(smi_pdev))
++			return -EPROBE_DEFER;
++	}
++
+ 	smi_pd = devm_kzalloc(&pdev->dev, sizeof(*smi_pd), GFP_KERNEL);
+ 	if (!smi_pd)
+ 		return -ENOMEM;
