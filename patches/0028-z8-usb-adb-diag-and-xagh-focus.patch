@@ -1,0 +1,150 @@
+From: z8-bringup <ci@local>
+Subject: [PATCH] bringup: focus XAGH on USB/ADB/userspace and instrument configfs/ffs
+
+R16 retest with persist.sys.usb.config=adb already enabled on stock 5.10
+still did not enumerate ADB on 11201000.usb0, while XAGH (3.5 KiB) filled
+at t~2s on early DRM/DSI/DVFSRC/XSPHY probe lines before userspace init
+or z8_diag_work_fn ran.
+
+1. Narrow XAGH filter in xaga-marker-writer.c to USB/ADB/configfs/ffs,
+   Z8DIAG device snapshot (at t=25s), deferred/failed probes, userspace
+   zygote/SurfaceFlinger/HWC, and fatal errors so t=2s..32s is preserved.
+2. Add compact Z8USB: trace points in configfs (gadgets_make, UDC_store)
+   and FunctionFS (ffs_fs_parse_param error, ffs_fs_get_tree, ffs_ready,
+   ffs_func_bind) to pinpoint any failure in the adbd -> configfs -> mtu3
+   chain.
+---
+diff --git a/drivers/misc/xaga-marker-writer.c b/drivers/misc/xaga-marker-writer.c
+index 1ed0b32..b2ae0ec 100644
+--- a/drivers/misc/xaga-marker-writer.c
++++ b/drivers/misc/xaga-marker-writer.c
+@@ -187,11 +187,15 @@ static bool xaga_head_want(const char *buf, int n)
+ 		"emicen_drv", "could not find phandle", "mml_pq_ioctl",
+ 		"[DISP][E][PQ]", "mtk_disp_", "disp_c3d", "disp_ccorr",
+ 		"disp_aal", "disp_gamma", "disp_dither", "disp_tdshp", "smi_pd_", "rt5133-gpio", "debug-kinfo",
++		"usbcore:", "xhci-mtk", "hub ", "u2_phy_instance", "u3_phy_instance",
++		"device src:", "host src:", "u2_intr:", "u3_intr:",
+ 	};
+ 	static const char * const keys[] = {
+-		"Z8DIAG:", "mtu3", "xsphy", "gadget", "pullup", "adbd", "11201000",
+-		"Initialized mediatek", "mtk_drm", "mtk_dsi", "nt36672",
+-		"LKFB", "XAGA-WDT", "deferred probe", "failed with error",
++		"Z8USB:", "Z8DIAG: dev ", "Z8DIAG: mtu3", "cfg_link",
++		"mtu3_gadget", "pullup", "adbd", "vusbd", "functionfs",
++		"configfs", "usb_gadget", "mali", "gpufreq", "mt6895-afe",
++		"zygote", "surfaceflinger", "hwcomposer", "boot_completed",
++		"XAGA-WDT", "deferred probe", "failed with error",
+ 		"Oops", "Kernel panic", "Unable to handle", "BUG:", "UBSAN:",
+ 	};
+ 	int i;
+@@ -673,7 +677,7 @@ static void z8_diag_work_fn(struct work_struct *work)
+ 		filp_close(f, NULL);
+ 	}
+ 
+-	pr_warn("Z8DIAG: dev dri=%d mm=%d sys=%d mc=%d udc=%d ffs=%d g1=%d UDC=[%s]\n",
++	pr_warn("Z8DIAG: dev dri=%d mm=%d sys=%d mc=%d udc=%d ffs=%d g1=%d f1=%d mali=%d UDC=[%s]\n",
+ 		z8_path_exists("/dev/dri/card0"),
+ 		z8_path_exists("/dev/dma_heap/mtk_mm"),
+ 		z8_path_exists("/dev/dma_heap/system"),
+@@ -681,6 +685,8 @@ static void z8_diag_work_fn(struct work_struct *work)
+ 		z8_path_exists("/sys/class/udc/11201000.usb0"),
+ 		z8_path_exists("/dev/usb-ffs/adb/ep0"),
+ 		z8_path_exists("/config/usb_gadget/g1/UDC"),
++		z8_path_exists("/config/usb_gadget/g1/configs/b.1/f1"),
++		z8_path_exists("/dev/mali0"),
+ 		udc);
+ 	z8_dump_unbound_components();
+ 	z8_dump_deferred_probes();
+@@ -690,7 +696,7 @@ static DECLARE_DELAYED_WORK(z8_diag_work, z8_diag_work_fn);
+ 
+ static int __init z8_diag_init(void)
+ {
+-	schedule_delayed_work(&z8_diag_work, msecs_to_jiffies(18000));
++	schedule_delayed_work(&z8_diag_work, msecs_to_jiffies(25000));
+ 	return 0;
+ }
+ late_initcall(z8_diag_init);
+diff --git a/drivers/usb/gadget/configfs.c b/drivers/usb/gadget/configfs.c
+index 40e9d08..711689c 100644
+--- a/drivers/usb/gadget/configfs.c
++++ b/drivers/usb/gadget/configfs.c
+@@ -295,6 +295,7 @@ static ssize_t gadget_dev_desc_UDC_store(struct config_item *item,
+ 		ret = unregister_gadget(gi);
+ 		if (ret)
+ 			goto err;
++		pr_warn("Z8USB: UDC_store '%s' ret=0\n", name);
+ 		kfree(name);
+ 	} else {
+ 		if (gi->composite.gadget_driver.udc_name) {
+@@ -307,10 +308,12 @@ static ssize_t gadget_dev_desc_UDC_store(struct config_item *item,
+ 			gi->composite.gadget_driver.udc_name = NULL;
+ 			goto err;
+ 		}
++		pr_warn("Z8USB: UDC_store '%s' ret=0\n", name);
+ 	}
+ 	mutex_unlock(&gi->lock);
+ 	return len;
+ err:
++	pr_warn("Z8USB: UDC_store '%s' err=%d\n", name, ret);
+ 	kfree(name);
+ 	mutex_unlock(&gi->lock);
+ 	return ret;
+@@ -2000,6 +2003,7 @@ static struct config_group *gadgets_make(
+ 	if (!gi)
+ 		return ERR_PTR(-ENOMEM);
+ 
++	pr_warn("Z8USB: gadget_make '%s'\n", name);
+ 	config_group_init_type_name(&gi->group, name, &gadget_root_type);
+ 
+ 	config_group_init_type_name(&gi->functions_group, "functions",
+diff --git a/drivers/usb/gadget/function/f_fs.c b/drivers/usb/gadget/function/f_fs.c
+index 490bca8..bfc8461 100644
+--- a/drivers/usb/gadget/function/f_fs.c
++++ b/drivers/usb/gadget/function/f_fs.c
+@@ -2059,8 +2059,10 @@ static int ffs_fs_parse_param(struct fs_context *fc, struct fs_parameter *param)
+ 	int opt;
+ 
+ 	opt = fs_parse(fc, ffs_fs_fs_parameters, param, &result);
+-	if (opt < 0)
++	if (opt < 0) {
++		pr_warn("Z8USB: ffs_parse key='%s' err=%d\n", param->key, opt);
+ 		return opt;
++	}
+ 
+ 	switch (opt) {
+ 	case Opt_no_disconnect:
+@@ -2124,12 +2126,15 @@ static int ffs_fs_get_tree(struct fs_context *fc)
+ 
+ 	ret = ffs_acquire_dev(ffs->dev_name, ffs);
+ 	if (ret) {
++		pr_warn("Z8USB: ffs_mount '%s' acquire err=%d\n", fc->source, ret);
+ 		ffs_data_put(ffs);
+ 		return ret;
+ 	}
+ 
+ 	ctx->ffs_data = ffs;
+-	return get_tree_nodev(fc, ffs_sb_fill);
++	ret = get_tree_nodev(fc, ffs_sb_fill);
++	pr_warn("Z8USB: ffs_mount '%s' ret=%d\n", fc->source, ret);
++	return ret;
+ }
+ 
+ static void ffs_fs_free_fc(struct fs_context *fc)
+@@ -3848,6 +3853,8 @@ static int ffs_func_bind(struct usb_configuration *c,
+ 	if (ret && !--ffs_opts->refcnt)
+ 		functionfs_unbind(func->ffs);
+ 
++	pr_warn("Z8USB: ffs_bind '%s' ret=%d\n",
++		(func->ffs && func->ffs->dev_name) ? func->ffs->dev_name : "?", ret);
+ 	return ret;
+ }
+ 
+@@ -4409,6 +4416,8 @@ static int ffs_ready(struct ffs_data *ffs)
+ 	set_bit(FFS_FL_CALL_CLOSED_CALLBACK, &ffs->flags);
+ done:
+ 	ffs_dev_unlock();
++	pr_warn("Z8USB: ffs_ready '%s' ret=%d\n",
++		ffs->dev_name ? ffs->dev_name : "?", ret);
+ 	return ret;
+ }
+ 
