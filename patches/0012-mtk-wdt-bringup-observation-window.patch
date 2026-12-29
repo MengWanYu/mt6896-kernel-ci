@@ -1,81 +1,92 @@
 From: z8-bringup <ci@local>
-Subject: [PATCH] watchdog: mtk_wdt: add disarmable bring-up observation window auto-reboot
+Subject: [PATCH] watchdog: mtk_wdt: keep silicon TOPRGU armed across bring-up observation window
 
-During unattended bring-up, if the kernel passes late_initcall (where patch
-0010 disarms the 31 s early watchdog) and then stays alive without USB/display,
-the only recovery is a manual long-press power cut -- which cuts DRAM power
-before PL_LOG_STORE can flush the XAGR ring to expdb.
-
-Add an opt-in module parameter `mtk_wdt.bringup_reboot_sec` (default 0, off):
-- When set via kernel cmdline (e.g. `mtk_wdt.bringup_reboot_sec=120`), schedule
-  a delayed work at late_initcall for N seconds.
-- Writing `0` to `/sys/module/mtk_wdt/parameters/bringup_reboot_sec` over ADB
-  disarms the timer cleanly if we want the session to stay up.
-- If the observation window expires, log an emergency marker to XAGR, arm the
-  hardware TOPRGU watchdog for 5 s as a hard failsafe, and call
-  `kernel_restart("bootloader")` so DRAM stays powered and PL_LOG_STORE flushes
-  the full XAGR ring into expdb before landing cleanly back in LK fastboot.
+Replace delayed_work with a continuous hardware TOPRGU heartbeat kthread
+(`xaga_wdt_pet`) when `mtk_wdt.bringup_reboot_sec > 0`:
+- Keeps silicon TOPRGU armed (31 s) past late_initcall and pets every 10 s.
+- If the kernel hard-freezes at any point, TOPRGU resets in <=31 s with DRAM
+  preserved so PL_LOG_STORE flushes XAGR into expdb.
+- When the observation window expires, logs an emergency marker, sets a 3 s
+  TOPRGU backup, and calls emergency_restart().
+- Writing 0 to /sys/module/mtk_wdt/parameters/bringup_reboot_sec over ADB
+  disarms TOPRGU and exits the kthread cleanly.
 ---
- drivers/watchdog/mtk_wdt.c | 34 +++++++++++++++++++++++++++++++++-
- 1 file changed, 33 insertions(+), 1 deletion(-)
-
 diff --git a/drivers/watchdog/mtk_wdt.c b/drivers/watchdog/mtk_wdt.c
-index 69ae658..b1a4c90 100644
+index 69ae658..cc80b05 100644
 --- a/drivers/watchdog/mtk_wdt.c
 +++ b/drivers/watchdog/mtk_wdt.c
-@@ -29,8 +29,10 @@
- #include <linux/platform_device.h>
- #include <linux/reset-controller.h>
+@@ -31,6 +31,9 @@
  #include <linux/types.h>
  #include <linux/watchdog.h>
  #include <linux/interrupt.h>
++#include <linux/kthread.h>
 +#include <linux/reboot.h>
-+#include <linux/workqueue.h>
++#include <linux/timekeeping.h>
  
  #define WDT_MAX_TIMEOUT		31
  #define WDT_MIN_TIMEOUT		2
-@@ -395,12 +397,40 @@ static const struct watchdog_ops mtk_wdt_ops = {
+@@ -398,9 +401,59 @@ static const struct watchdog_ops mtk_wdt_ops = {
  /* z8 bring-up: 早期窗口武装用的全局指针（probe 里赋值，late_initcall 里解除） */
  static struct mtk_wdt_dev *mtk_wdt_early;
  
 +static unsigned int bringup_reboot_sec;
 +module_param(bringup_reboot_sec, uint, 0644);
 +MODULE_PARM_DESC(bringup_reboot_sec,
-+		 "Warm-reboot to bootloader after N sec for bring-up capture (0=off; write 0 to disarm)");
++		 "Hardware TOPRGU observation window in sec (0=off; write 0 via sysfs to disarm)");
 +
-+static void mtk_wdt_bringup_expire(struct work_struct *work)
++static int mtk_wdt_bringup_pet_fn(void *data)
 +{
-+	if (!bringup_reboot_sec) {
-+		pr_info("XAGA-WDT: bringup observation window disarmed\n");
-+		return;
-+	}
++	struct mtk_wdt_dev *wdt = data;
++	time64_t deadline = ktime_get_boottime_seconds() + bringup_reboot_sec;
 +
-+	pr_emerg("XAGA-WDT: bringup observation window (%u sec) expired -> warm reboot for expdb capture\n",
-+		 bringup_reboot_sec);
-+	if (mtk_wdt_early) {
-+		mtk_wdt_set_timeout(&mtk_wdt_early->wdt_dev, 5);
-+		mtk_wdt_start(&mtk_wdt_early->wdt_dev);
++	while (!kthread_should_stop()) {
++		if (!READ_ONCE(bringup_reboot_sec)) {
++			mtk_wdt_stop(&wdt->wdt_dev);
++			pr_info("XAGA-WDT: bringup observation window disarmed\n");
++			return 0;
++		}
++		if (ktime_get_boottime_seconds() >= deadline) {
++			pr_emerg("XAGA-WDT: observation window (%u sec) expired -> TOPRGU warm reset\n",
++				 READ_ONCE(bringup_reboot_sec));
++			mtk_wdt_set_timeout(&wdt->wdt_dev, 3);
++			mtk_wdt_start(&wdt->wdt_dev);
++			emergency_restart();
++			return 0;
++		}
++		mtk_wdt_ping(&wdt->wdt_dev);
++		msleep_interruptible(10000);
 +	}
-+	kernel_restart("bootloader");
++	return 0;
 +}
-+static DECLARE_DELAYED_WORK(mtk_wdt_bringup_work, mtk_wdt_bringup_expire);
 +
  static int __init mtk_wdt_early_disarm(void)
  {
- 	if (mtk_wdt_early && watchdog_active(&mtk_wdt_early->wdt_dev)) {
+-	if (mtk_wdt_early && watchdog_active(&mtk_wdt_early->wdt_dev)) {
++	if (!mtk_wdt_early)
++		return 0;
++
++	if (bringup_reboot_sec > 0) {
++		struct task_struct *t;
++
++		/* Keep silicon TOPRGU armed (31 s); pet every 10 s until deadline */
++		mtk_wdt_set_timeout(&mtk_wdt_early->wdt_dev, WDT_MAX_TIMEOUT);
++		mtk_wdt_start(&mtk_wdt_early->wdt_dev);
++		t = kthread_run(mtk_wdt_bringup_pet_fn, mtk_wdt_early, "xaga_wdt_pet");
++		if (!IS_ERR(t)) {
++			pr_info("XAGA-WDT: hardware TOPRGU observation window armed (%u sec)\n",
++				bringup_reboot_sec);
++			return 0;
++		}
++		pr_err("XAGA-WDT: failed to spawn xaga_wdt_pet (%ld), leaving TOPRGU armed\n",
++		       PTR_ERR(t));
++		return 0;
++	}
++
++	if (watchdog_active(&mtk_wdt_early->wdt_dev)) {
  		mtk_wdt_stop(&mtk_wdt_early->wdt_dev);
  		pr_info("mtk_wdt: early window closed, disarmed\n");
  	}
-+	if (bringup_reboot_sec > 0) {
-+		schedule_delayed_work(&mtk_wdt_bringup_work,
-+				      (unsigned long)bringup_reboot_sec * HZ);
-+		pr_info("XAGA-WDT: bringup observation window armed (%u sec)\n",
-+			bringup_reboot_sec);
-+	}
- 	return 0;
- }
- late_initcall(mtk_wdt_early_disarm);
-@@ -466,8 +496,8 @@ static int mtk_wdt_probe(struct platform_device *pdev)
+@@ -471,8 +524,8 @@ static int mtk_wdt_probe(struct platform_device *pdev)
  	 * （日志还没搬进 expdb）；31 秒后 TOPRGU 复位，下一次启动即可取证。
  	 * late_initcall 会自动解除，避免误杀 init 轮询等合法长停顿。
  	 */
@@ -85,5 +96,3 @@ index 69ae658..b1a4c90 100644
  		if (mtk_wdt_start(&mtk_wdt->wdt_dev) == 0)
  			dev_info(dev, "XAGA-WDT: armed for early window (%d sec)\n",
  				 mtk_wdt->wdt_dev.timeout);
--- 
-2.43.0
