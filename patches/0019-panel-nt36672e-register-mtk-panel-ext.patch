@@ -1,0 +1,215 @@
+drm/panel: novatek-nt36672e: register mtk_panel_ext for iQOO Z8 and guard mtk_dsi
+
+Round 7 (run 52538960702) panicked in mtk_dsi_probe+0x378 (NULL dereference
+at 0x8) because panel-novatek-nt36672e did not register an mtk_panel_ext, so
+find_panel_ext(dsi->panel) returned NULL and mtk_dsi.c immediately read
+dsi->ext->params->cmd_null_pkt_en.
+
+Fix both sides cleanly:
+1. In panel-novatek-nt36672e.c, register mtk_panel_ext with iQOO Z8's
+   1080x2388 VESA DSC 1.1 parameters (matching Z8's 0xc1 PPS init command:
+   slice_height=12, dec_delay=526, nfl_bpg_offset=2235, slice_bpg_offset=2170,
+   decrement_interval=7, increment_interval=287, final_offset=4336) and
+   reset/backlight callbacks before mipi_dsi_attach(), use MTK VDO sync-pulse
+   flags, and acquire reset/enp/enn/bl GPIOs with GPIOD_ASIS so probe does not
+   reset the panel already initialized by LK.
+2. In mtk_dsi.c, defensively check dsi->ext && dsi->ext->params before
+   dereferencing cmd_null_pkt_en.
+
+---
+diff --git a/drivers/gpu/drm/mediatek/mediatek_v2/mtk_dsi.c b/drivers/gpu/drm/mediatek/mediatek_v2/mtk_dsi.c
+index 4721d3a..995168f 100644
+--- a/drivers/gpu/drm/mediatek/mediatek_v2/mtk_dsi.c
++++ b/drivers/gpu/drm/mediatek/mediatek_v2/mtk_dsi.c
+@@ -19406,7 +19406,8 @@ static int mtk_dsi_probe(struct platform_device *pdev)
+ 			}
+ 			if (dsi->panel) {
+ 				dsi->ext = find_panel_ext(dsi->panel);
+-				dsi->dummy_cmd_en = dsi->ext->params->cmd_null_pkt_en;
++				if (dsi->ext && dsi->ext->params)
++					dsi->dummy_cmd_en = dsi->ext->params->cmd_null_pkt_en;
+ 			}
+ 			if (dsi->slave_dsi) {
+ 				dsi->slave_dsi->ext = dsi->ext;
+diff --git a/drivers/gpu/drm/panel/panel-novatek-nt36672e.c b/drivers/gpu/drm/panel/panel-novatek-nt36672e.c
+index 4f86f37..0dd3bee 100644
+--- a/drivers/gpu/drm/panel/panel-novatek-nt36672e.c
++++ b/drivers/gpu/drm/panel/panel-novatek-nt36672e.c
+@@ -13,6 +13,11 @@
+ 
+ #include <video/mipi_display.h>
+ 
++#if IS_ENABLED(CONFIG_DRM_MEDIATEK)
++#include "../mediatek/mediatek_v2/mtk_panel_ext.h"
++#include "../mediatek/mediatek_v2/mtk_drm_graphics_base.h"
++#endif
++
+ static const char * const regulator_names[] = {
+ 	"vddi",
+ 	"avdd",
+@@ -941,13 +946,90 @@ static const struct panel_desc nt36672c_z8_panel_desc = {
+ 	.display_mode = &nt36672c_z8_1080x2388_120hz,
+ 	.width_mm = 74,
+ 	.height_mm = 165,
+-	.mode_flags = MIPI_DSI_MODE_VIDEO | MIPI_DSI_MODE_LPM | MIPI_DSI_CLOCK_NON_CONTINUOUS,
++	.mode_flags = MIPI_DSI_MODE_VIDEO | MIPI_DSI_MODE_VIDEO_SYNC_PULSE |
++		      MIPI_DSI_MODE_LPM | MIPI_DSI_MODE_NO_EOT_PACKET,
+ 	.format = MIPI_DSI_FMT_RGB888,
+ 	.lanes = 4,
+ 	.panel_name = "nt36672c z8 panel",
+ 	.init_sequence = nt36672c_z8_init,
+ };
+ 
++#if IS_ENABLED(CONFIG_DRM_MEDIATEK)
++static struct mtk_panel_params nt36672c_z8_ext_params = {
++	.pll_clk = 550,
++	.data_rate = 1100,
++	.cust_esd_check = 0,
++	.esd_check_enable = 0,
++	.is_cphy = 0,
++	.output_mode = MTK_PANEL_DSC_SINGLE_PORT,
++	.lcm_color_mode = MTK_DRM_COLOR_MODE_DISPLAY_P3,
++	.physical_width_um = 68428,
++	.physical_height_um = 151303,
++	.dsc_params = {
++		.enable = 1,
++		.ver = 17,
++		.slice_mode = 1,
++		.rgb_swap = 0,
++		.dsc_cfg = 34,
++		.rct_on = 1,
++		.bit_per_channel = 8,
++		.dsc_line_buf_depth = 9,
++		.bp_enable = 1,
++		.bit_per_pixel = 128,
++		.pic_height = 2388,
++		.pic_width = 1080,
++		.slice_height = 12,
++		.slice_width = 540,
++		.chunk_size = 540,
++		.xmit_delay = 512,
++		.dec_delay = 526,
++		.scale_value = 32,
++		.increment_interval = 287,
++		.decrement_interval = 7,
++		.line_bpg_offset = 12,
++		.nfl_bpg_offset = 2235,
++		.slice_bpg_offset = 2170,
++		.initial_offset = 6144,
++		.final_offset = 4336,
++		.flatness_minqp = 3,
++		.flatness_maxqp = 12,
++		.rc_model_size = 8192,
++		.rc_edge_factor = 6,
++		.rc_quant_incr_limit0 = 11,
++		.rc_quant_incr_limit1 = 11,
++		.rc_tgt_offset_hi = 3,
++		.rc_tgt_offset_lo = 3,
++	},
++};
++
++static int nt36672c_z8_ext_reset(struct drm_panel *panel, int on)
++{
++	struct nt36672e_panel *ctx = to_nt36672e_panel(panel);
++
++	gpiod_set_value(ctx->reset_gpio, on);
++	return 0;
++}
++
++static int nt36672c_z8_set_backlight_cmdq(void *dsi, dcs_write_gce cb,
++					  void *handle, unsigned int level)
++{
++	char bl_tb[] = { 0x51, 0x0f, 0xff };
++
++	if (level > 4095)
++		level = 4095;
++	bl_tb[1] = (level >> 8) & 0x0f;
++	bl_tb[2] = level & 0xff;
++	if (cb)
++		cb(dsi, handle, bl_tb, ARRAY_SIZE(bl_tb));
++	return 0;
++}
++
++static struct mtk_panel_funcs nt36672c_z8_ext_funcs = {
++	.reset = nt36672c_z8_ext_reset,
++	.set_backlight_cmdq = nt36672c_z8_set_backlight_cmdq,
++};
++#endif
++
+ static int nt36672e_panel_get_modes(struct drm_panel *panel, struct drm_connector *connector)
+ {
+ 	struct nt36672e_panel *ctx = to_nt36672e_panel(panel);
+@@ -1001,10 +1083,20 @@ static int nt36672e_panel_probe(struct mipi_dsi_device *dsi)
+ 	if (ret < 0)
+ 		dev_warn(dev, "no standard regulators (%d), continuing", ret);
+ 
+-	ctx->reset_gpio = devm_gpiod_get(dev, "reset", GPIOD_OUT_LOW);
++	ctx->reset_gpio = devm_gpiod_get(dev, "reset", GPIOD_ASIS);
+ 	if (IS_ERR(ctx->reset_gpio))
+ 		return dev_err_probe(dev, PTR_ERR(ctx->reset_gpio), "Failed to get reset-gpios\n");
+ 
++	ctx->enp_gpio = devm_gpiod_get_optional(dev, "lcm_enp", GPIOD_ASIS);
++	if (IS_ERR(ctx->enp_gpio))
++		ctx->enp_gpio = NULL;
++	ctx->enn_gpio = devm_gpiod_get_optional(dev, "lcm_enn", GPIOD_ASIS);
++	if (IS_ERR(ctx->enn_gpio))
++		ctx->enn_gpio = NULL;
++	ctx->bl_gpio = devm_gpiod_get_optional(dev, "lcm_backlight_en", GPIOD_ASIS);
++	if (IS_ERR(ctx->bl_gpio))
++		ctx->bl_gpio = NULL;
++
+ 	ctx->dsi = dsi;
+ 	mipi_dsi_set_drvdata(dsi, ctx);
+ 
+@@ -1020,6 +1112,15 @@ static int nt36672e_panel_probe(struct mipi_dsi_device *dsi)
+ 
+ 	drm_panel_add(&ctx->panel);
+ 
++#if IS_ENABLED(CONFIG_DRM_MEDIATEK)
++	ret = mtk_panel_ext_create(dev, &nt36672c_z8_ext_params,
++				   &nt36672c_z8_ext_funcs, &ctx->panel);
++	if (ret < 0) {
++		dev_err(dev, "Failed to register mtk_panel_ext: %d\n", ret);
++		goto err_dsi_attach;
++	}
++#endif
++
+ 	ret = mipi_dsi_attach(dsi);
+ 	if (ret < 0) {
+ 		dev_err(dev, "Failed to attach to DSI host: %d\n", ret);
+@@ -1029,6 +1130,16 @@ static int nt36672e_panel_probe(struct mipi_dsi_device *dsi)
+ 	return 0;
+ 
+ err_dsi_attach:
++#if IS_ENABLED(CONFIG_DRM_MEDIATEK)
++	{
++		struct mtk_panel_ctx *ext_ctx = find_panel_ctx(&ctx->panel);
++
++		if (ext_ctx) {
++			mtk_panel_detach(ext_ctx);
++			mtk_panel_remove(ext_ctx);
++		}
++	}
++#endif
+ 	drm_panel_remove(&ctx->panel);
+ 	return ret;
+ }
+@@ -1036,9 +1147,18 @@ err_dsi_attach:
+ static void nt36672e_panel_remove(struct mipi_dsi_device *dsi)
+ {
+ 	struct nt36672e_panel *ctx = mipi_dsi_get_drvdata(dsi);
++#if IS_ENABLED(CONFIG_DRM_MEDIATEK)
++	struct mtk_panel_ctx *ext_ctx = find_panel_ctx(&ctx->panel);
++#endif
+ 
+ 	mipi_dsi_detach(ctx->dsi);
+ 	drm_panel_remove(&ctx->panel);
++#if IS_ENABLED(CONFIG_DRM_MEDIATEK)
++	if (ext_ctx) {
++		mtk_panel_detach(ext_ctx);
++		mtk_panel_remove(ext_ctx);
++	}
++#endif
+ }
+ 
+ static const struct of_device_id nt36672e_of_match[] = {
