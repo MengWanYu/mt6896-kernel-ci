@@ -1,0 +1,167 @@
+bringup: warm TOPRGU timeout, 15s early-hang stack dump, dvfsrc/mmqos Z8DIAG
+
+Rounds 11 & 12 hit the 31s TOPRGU hardware timeout before late_initcall;
+because WDT_MODE_EXRST_EN was set, PMIC cold-cycled DRAM and lost XAGR.
+- Clear WDT_MODE_EXRST_EN in mtk_wdt_start() so hardware WDT timeout
+  issues a warm SoC reset preserving DRAM.
+- Arm a 15s timer in mtk_wdt_probe (disarmed at late_initcall) to dump
+  current + PID 1 stack and call emergency_restart() into expdb.
+- Add Z8DIAG entry/exit breadcrumbs to dvfsrc, dvfsrc-regulator,
+  mtk-emi, and mmqos (mtk_drm_bind already has Z8DIAG in 0021).
+
+---
+diff --git a/drivers/interconnect/mediatek/mmqos-mtk.c b/drivers/interconnect/mediatek/mmqos-mtk.c
+index 536cba8..6cc3a3e 100644
+--- a/drivers/interconnect/mediatek/mmqos-mtk.c
++++ b/drivers/interconnect/mediatek/mmqos-mtk.c
+@@ -483,6 +483,7 @@ int mtk_mmqos_probe(struct platform_device *pdev)
+ 	struct device_node *np;
+ 	struct platform_device *comm_pdev, *larb_pdev;
+ 
++	dev_warn(&pdev->dev, "Z8DIAG: mmqos_probe enter\n");
+ 	mmqos = devm_kzalloc(&pdev->dev, sizeof(*mmqos), GFP_KERNEL);
+ 	if (!mmqos)
+ 		return -ENOMEM;
+@@ -738,6 +739,7 @@ int mtk_mmqos_probe(struct platform_device *pdev)
+ 	if (ret)
+ 		dev_notice(&pdev->dev, "sysfs create fail\n");
+ 	platform_set_drvdata(pdev, mmqos);
++	dev_warn(&pdev->dev, "Z8DIAG: mmqos_probe ok\n");
+ 	return 0;
+ err:
+ 	list_for_each_entry_safe(node, temp, &mmqos->prov.nodes, node_list) {
+diff --git a/drivers/interconnect/mediatek/mtk-emi.c b/drivers/interconnect/mediatek/mtk-emi.c
+index 4562652..f76e2d5 100644
+--- a/drivers/interconnect/mediatek/mtk-emi.c
++++ b/drivers/interconnect/mediatek/mtk-emi.c
+@@ -292,6 +292,7 @@ static int emi_icc_probe(struct platform_device *pdev)
+ 	size_t num_nodes, i, j;
+ 	int ret;
+ 
++	dev_warn(dev, "Z8DIAG: emi_icc_probe enter\n");
+ 	match = of_match_node(emi_icc_of_match, dev->parent->of_node);
+ 
+ 	if (!match) {
+@@ -348,6 +349,7 @@ static int emi_icc_probe(struct platform_device *pdev)
+ 	}
+ 
+ 	platform_set_drvdata(pdev, provider);
++	dev_warn(dev, "Z8DIAG: emi_icc_probe ok\n");
+ 
+ 	return 0;
+ err:
+diff --git a/drivers/regulator/mtk-dvfsrc-regulator.c b/drivers/regulator/mtk-dvfsrc-regulator.c
+index a1e7533..204d2d3 100644
+--- a/drivers/regulator/mtk-dvfsrc-regulator.c
++++ b/drivers/regulator/mtk-dvfsrc-regulator.c
+@@ -337,6 +337,7 @@ static int dvfsrc_vcore_regulator_probe(struct platform_device *pdev)
+ 	struct dvfsrc_regulator *mt_regulators;
+ 	int i;
+ 
++	dev_warn(dev, "Z8DIAG: dvfsrc_reg_probe enter\n");
+ 	match = of_match_node(mtk_dvfsrc_regulator_match, dev->parent->of_node);
+ 
+ 	if (!match) {
+@@ -359,6 +360,7 @@ static int dvfsrc_vcore_regulator_probe(struct platform_device *pdev)
+ 		}
+ 	}
+ 
++	dev_warn(dev, "Z8DIAG: dvfsrc_reg_probe ok\n");
+ 	return 0;
+ }
+ 
+diff --git a/drivers/soc/mediatek/mtk-dvfsrc.c b/drivers/soc/mediatek/mtk-dvfsrc.c
+index 34be664..3f193cf 100644
+--- a/drivers/soc/mediatek/mtk-dvfsrc.c
++++ b/drivers/soc/mediatek/mtk-dvfsrc.c
+@@ -814,10 +814,12 @@ static int mtk_dvfsrc_probe(struct platform_device *pdev)
+ #endif
+ 
+ #ifdef DVFSRC_PROPERTY_ENABLE
++	dev_warn(&pdev->dev, "Z8DIAG: dvfsrc_probe enter\n");
+ 	of_property_read_u32(np, "dvfsrc,bringup", &is_bringup);
+ 	of_property_read_u32(np, "dvfsrc_flag", &dvfsrc_flag);
+ 	of_property_read_u32(np, "dvfsrc_vmode", &dvfsrc_vmode);
+ 
++	dev_warn(&pdev->dev, "Z8DIAG: dvfsrc pre-smc bringup=%u flag=%u vmode=%u\n", is_bringup, dvfsrc_flag, dvfsrc_vmode);
+ 	if (!is_bringup) {
+ 		arm_smccc_smc(MTK_SIP_VCOREFS_CONTROL, MTK_SIP_DVFSRC_INIT,
+ 			      dvfsrc_flag, dvfsrc_vmode, 0, 0, 0, 0, &ares);
+@@ -886,7 +888,9 @@ static int mtk_dvfsrc_probe(struct platform_device *pdev)
+ 		goto unregister_devfreq;
+ 	}
+ 
++	dev_warn(dvfsrc->dev, "Z8DIAG: dvfsrc pre-populate\n");
+ 	ret = devm_of_platform_populate(dvfsrc->dev);
++	dev_warn(dvfsrc->dev, "Z8DIAG: dvfsrc_probe exit ret=%d\n", ret);
+ 	if (ret < 0)
+ 		goto unregister_start;
+ 
+diff --git a/drivers/watchdog/mtk_wdt.c b/drivers/watchdog/mtk_wdt.c
+index fa803d5..97409e3 100644
+--- a/drivers/watchdog/mtk_wdt.c
++++ b/drivers/watchdog/mtk_wdt.c
+@@ -34,6 +34,9 @@
+ #include <linux/kthread.h>
+ #include <linux/reboot.h>
+ #include <linux/timekeeping.h>
++#include <linux/timer.h>
++#include <linux/sched/debug.h>
++#include <linux/sched/signal.h>
+ 
+ #define WDT_MAX_TIMEOUT		31
+ #define WDT_MIN_TIMEOUT		2
+@@ -331,8 +334,8 @@ static int mtk_wdt_start(struct watchdog_device *wdt_dev)
+ 		reg |= (WDT_MODE_IRQ_EN | WDT_MODE_DUAL_EN);
+ 	else
+ 		reg &= ~(WDT_MODE_IRQ_EN | WDT_MODE_DUAL_EN);
+-	if (mtk_wdt->disable_wdt_extrst)
+-		reg &= ~WDT_MODE_EXRST_EN;
++	/* z8 bring-up: always warm SoC reset so DRAM XAGR survives TOPRGU timeout */
++	reg &= ~WDT_MODE_EXRST_EN;
+ 	if (mtk_wdt->reset_by_toprgu)
+ 		reg |= WDT_MODE_CNT_SEL;
+ 	reg |= (WDT_MODE_EN | WDT_MODE_KEY);
+@@ -401,6 +404,25 @@ static const struct watchdog_ops mtk_wdt_ops = {
+ /* z8 bring-up: 早期窗口武装用的全局指针（probe 里赋值，late_initcall 里解除） */
+ static struct mtk_wdt_dev *mtk_wdt_early;
+ 
++static void z8_early_hang_cb(struct timer_list *t)
++{
++	struct task_struct *p;
++
++	pr_emerg("Z8DIAG: EARLY HANG @ 15s -> dumping pid1 stack & warm reset\n");
++	dump_stack();
++	rcu_read_lock();
++	for_each_process(p) {
++		if (p->pid == 1) {
++			pr_emerg("Z8DIAG: pid1=%s state=%u\n", p->comm, READ_ONCE(p->__state));
++			show_stack(p, NULL, KERN_EMERG);
++			break;
++		}
++	}
++	rcu_read_unlock();
++	emergency_restart();
++}
++static DEFINE_TIMER(z8_early_hang_timer, z8_early_hang_cb);
++
+ static unsigned int bringup_reboot_sec = 90;
+ module_param(bringup_reboot_sec, uint, 0644);
+ MODULE_PARM_DESC(bringup_reboot_sec,
+@@ -433,6 +455,7 @@ static int mtk_wdt_bringup_pet_fn(void *data)
+ 
+ static int __init mtk_wdt_early_disarm(void)
+ {
++	timer_delete(&z8_early_hang_timer);
+ 	if (!mtk_wdt_early)
+ 		return 0;
+ 
+@@ -525,6 +548,8 @@ static int mtk_wdt_probe(struct platform_device *pdev)
+ 	 * late_initcall 会自动解除，避免误杀 init 轮询等合法长停顿。
+ 	 */
+ 	mtk_wdt_early = mtk_wdt;
++	mod_timer(&z8_early_hang_timer, jiffies + 15 * HZ);
++	dev_warn(dev, "Z8DIAG: early_hang_timer armed (15s)\n");
+ 	if (!watchdog_hw_running(&mtk_wdt->wdt_dev)) {
+ 		if (mtk_wdt_start(&mtk_wdt->wdt_dev) == 0)
+ 			dev_info(dev, "XAGA-WDT: armed for early window (%d sec)\n",
