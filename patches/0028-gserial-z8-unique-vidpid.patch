@@ -1,0 +1,60 @@
+﻿usb: gadget: legacy serial: move Z8 CDC-ACM console off 0525:a4a7
+
+Round 17 (commit 6f94a55, CI run 52583861094) proved the g_serial
+console channel works end to end on the kernel side: a new COM port
+appeared the moment the 7.3 kernel bound mtu3 and ran gserial_init. But
+zero console bytes reached the host. The gadget enumerated as
+USB\VID_0525&PID_A4A7, and this Windows bringup host has a Spreadtrum
+"SPRD U2S Diag" driver installed that claims that generic NetChip
+hardware ID. Windows bound the SPRD diag driver to the port instead of
+usbser.sys, so every printk on ttyGS0 went into a black hole.
+
+legacy/serial.c hardcodes the IDs as #defines with no vendor/product
+module parameters (only use_acm / use_obex / n_ports / enable), so the
+only kernel-side fix is to move the gadget to an unclaimed VID:PID pair
+and let host-side class matching pick usbser.sys. Use the Linux
+Foundation gadget pair 1d6b:0104: no driver installed on this host
+claims VID_1D6B (verified via pnputil enumeration; only 0e8d / 22d9 /
+05c6 / 1209 are claimed). The plain-serial and OBEX product IDs stay
+untouched; only the shared vendor and the CDC-ACM product ID - the
+configuration the Z8 console uses - change.
+---
+diff --git a/drivers/usb/gadget/legacy/serial.c b/drivers/usb/gadget/legacy/serial.c
+index 4974bee60..c2fdf3988 100644
+--- a/drivers/usb/gadget/legacy/serial.c
++++ b/drivers/usb/gadget/legacy/serial.c
+@@ -38,6 +38,16 @@ USB_GADGET_COMPOSITE_OPTIONS();
+ #define GS_CDC_PRODUCT_ID		0xa4a7	/* ... as CDC-ACM */
+ #define GS_CDC_OBEX_PRODUCT_ID		0xa4a9	/* ... as CDC-OBEX */
+ 
++/* Z8 bringup: this host has a Spreadtrum "SPRD U2S Diag" driver installed
++ * that claims the generic 0525:a4a7 hardware ID, so the CDC-ACM console
++ * enumerates but never reaches usbser.sys and the console bytes go into a
++ * black hole. legacy/serial.c has no vendor/product module parameters, so
++ * move the gadget to the Linux Foundation gadget IDs, which no installed
++ * driver on the bringup host claims.
++ */
++#define GS_Z8_VENDOR_ID			0x1d6b	/* Linux Foundation */
++#define GS_Z8_CDC_PRODUCT_ID		0x0104	/* ... CDC-ACM for Z8 bringup */
++
+ /* string IDs are assigned dynamically */
+ 
+ #define STRING_DESCRIPTION_IDX		USB_GADGET_FIRST_AVAIL_IDX
+@@ -68,7 +78,7 @@ static struct usb_device_descriptor device_desc = {
+ 	.bDeviceSubClass =	0,
+ 	.bDeviceProtocol =	0,
+ 	/* .bMaxPacketSize0 = f(hardware) */
+-	.idVendor =		cpu_to_le16(GS_VENDOR_ID),
++	.idVendor =		cpu_to_le16(GS_Z8_VENDOR_ID),
+ 	/* .idProduct =	f(use_acm) */
+ 	.bcdDevice = cpu_to_le16(GS_VERSION_NUM),
+ 	/* .iManufacturer = DYNAMIC */
+@@ -294,7 +304,7 @@ static int __init gserial_init(void)
+ 		serial_config_driver.bConfigurationValue = 2;
+ 		device_desc.bDeviceClass = USB_CLASS_COMM;
+ 		device_desc.idProduct =
+-				cpu_to_le16(GS_CDC_PRODUCT_ID);
++				cpu_to_le16(GS_Z8_CDC_PRODUCT_ID);
+ 	} else if (use_obex) {
+ 		serial_config_driver.label = "CDC OBEX config";
+ 		serial_config_driver.bConfigurationValue = 3;
