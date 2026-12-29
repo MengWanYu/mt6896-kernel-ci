@@ -159,7 +159,7 @@ index a459f5b..a0f1236 100644
  		"Adding to iommu group", "Get iommu bank", "mtk_iommu_probe,",
  		"emicen_drv", "could not find phandle", "mml_pq_ioctl",
 +		"[DISP][E][PQ]", "mtk_disp_", "disp_c3d", "disp_ccorr",
-+		"disp_aal", "disp_gamma", "disp_dither", "disp_tdshp",
++		"disp_aal", "disp_gamma", "disp_dither", "disp_tdshp", "smi_pd_", "rt5133-gpio", "debug-kinfo",
  	};
  	static const char * const keys[] = {
 -		"mtu3", "xsphy", "gadget", "pullup", "adbd", "ffs", "11201000",
