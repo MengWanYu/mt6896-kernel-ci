@@ -1,0 +1,38 @@
+soc: mediatek: mtk-mutex: yield mt6895-disp-mutex when DRM_MEDIATEK_V2 is enabled
+
+Both drivers/soc/mediatek/mtk-mutex.c and mediatek_v2/mtk_drm_ddp.c match
+"mediatek,mt6895-disp-mutex". Because drivers/soc/ links before
+drivers/gpu/drm/, mtk-mutex bound disp_mutex@14001000 and stored
+struct mtk_mutex_ctx in drvdata instead of struct mtk_ddp, causing
+mtk_disp_mutex_submit_sof() to dereference NULL ddp->data (+0x28).
+
+Guard the mt6895-disp-mutex entry in mtk-mutex.c with
+#if !IS_ENABLED(CONFIG_DRM_MEDIATEK_V2) and log Z8DIAG in mtk_ddp_probe().
+
+---
+diff --git a/drivers/gpu/drm/mediatek/mediatek_v2/mtk_drm_ddp.c b/drivers/gpu/drm/mediatek/mediatek_v2/mtk_drm_ddp.c
+index b823648..4c8d287 100644
+--- a/drivers/gpu/drm/mediatek/mediatek_v2/mtk_drm_ddp.c
++++ b/drivers/gpu/drm/mediatek/mediatek_v2/mtk_drm_ddp.c
+@@ -45337,6 +45337,7 @@ SKIP_OVLSYS_CONFIG:
+ 	}
+ 
+ 	platform_set_drvdata(pdev, ddp);
++	dev_warn(dev, "Z8DIAG: mtk_ddp_probe ok dispsys=%u regs=%p side=%p data=%p\n", ddp->dispsys_num, ddp->regs, ddp->side_regs, ddp->data);
+ 	DDPINFO("%s-\n", __func__);
+ 
+ 	return 0;
+diff --git a/drivers/soc/mediatek/mtk-mutex.c b/drivers/soc/mediatek/mtk-mutex.c
+index d04c1dc..f7efb4b 100644
+--- a/drivers/soc/mediatek/mtk-mutex.c
++++ b/drivers/soc/mediatek/mtk-mutex.c
+@@ -1254,7 +1254,9 @@ static const struct of_device_id mutex_driver_dt_match[] = {
+ 	{ .compatible = "mediatek,mt8188-vpp-mutex",  .data = &mt8188_vpp_mutex_driver_data },
+ 	{ .compatible = "mediatek,mt8192-disp-mutex", .data = &mt8192_mutex_driver_data },
+ 	{ .compatible = "mediatek,mt8195-disp-mutex", .data = &mt8195_mutex_driver_data },
++#if !IS_ENABLED(CONFIG_DRM_MEDIATEK_V2)
+ 	{ .compatible = "mediatek,mt6895-disp-mutex", .data = &mt6895_mutex_driver_data },
++#endif
+ 	{ .compatible = "mediatek,mt8195-vpp-mutex",  .data = &mt8195_vpp_mutex_driver_data },
+ 	{ .compatible = "mediatek,mt8365-disp-mutex", .data = &mt8365_mutex_driver_data },
+ 	{ /* sentinel */ },
