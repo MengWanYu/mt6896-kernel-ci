@@ -1,0 +1,164 @@
+From: z8-bringup <ci@local>
+Subject: [PATCH] bringup: wire Mali Valhall, GPUEB, and MT6895 ASoC audio for built-in vmlinux
+
+R19 confirmed configfs/FunctionFS are functional (gadget_make 'g1',
+ffs_mount 'adb' ret=0), while SurfaceFlinger continuously crashes for
+missing /dev/mali0 (restarting zygote via surfaceflinger.rc and blocking
+system_server/UsbDeviceManager from enabling ADB) and audioserver loops
+on missing mt6895-afe.
+
+1. Mali Valhall (r54p1, mt6895):
+   - Kbuild-mtk-custom-env: drop hardcoded CONFIG_MALI_MIDGARD := m so
+     CONFIG_MALI_MIDGARD tracks CONFIG_MTK_GPU_SUPPORT (=y).
+   - midgard/Makefile (mt6895): disable CONFIG_MALI_SCMI_ENABLE and
+     CONFIG_MTK_GPU_SWPM_SUPPORT (tinysys_scmi and swpm are disabled).
+   - mtk_platform_common/Kbuild: drop duplicate CONFIG_MALI_MTK_DEBUG_DUMP
+     object block to avoid duplicate built-in link objects.
+   - memory_group_manager & protected_memory_allocator Makefiles: use
+     obj-$(CONFIG_...) instead of obj-m.
+2. GPUEB:
+   - drivers/gpu/mediatek/gpueb/Makefile: use obj-$(CONFIG_MTK_TINYSYS_GPUEB_SUPPORT)
+     instead of hardcoded obj-m.
+3. MT6895 ASoC audio:
+   - sound/soc/mediatek/common/Makefile: fix duplicate snd-soc-mtk-common
+     objects between -y and -objs, and switch mtk-afe-external.o and
+     mtk-sp-spk-amp.o from obj-m to obj-$(CONFIG_SND_SOC_MEDIATEK) so
+     built-in mt6895-mt6368.c links mtk_spk_* cleanly.
+4. XAGH filter:
+   - Skip noisy IVivoConfigStore servicemanager warnings and capture
+     gpueb/mt6368/snd-soc/mali_csffw lines.
+---
+diff --git a/drivers/gpu/mediatek/gpueb/Makefile b/drivers/gpu/mediatek/gpueb/Makefile
+index 8e17912..3c7a1f4 100644
+--- a/drivers/gpu/mediatek/gpueb/Makefile
++++ b/drivers/gpu/mediatek/gpueb/Makefile
+@@ -16,7 +16,7 @@ ccflags-y += -I$(srctree)/drivers/gpu/mediatek/gpueb/include/
+ 
+ #subdir-ccflags-y += -Wno-error
+ 
+-obj-m += gpueb.o
++obj-$(CONFIG_MTK_TINYSYS_GPUEB_SUPPORT) += gpueb.o
+ gpueb-y += \
+     gpueb_init.o \
+     gpueb_ipi.o \
+diff --git a/drivers/gpu/mediatek/mali-valhall/base/arm/memory_group_manager/Makefile b/drivers/gpu/mediatek/mali-valhall/base/arm/memory_group_manager/Makefile
+index 5bc5e09..29a4f31 100644
+--- a/drivers/gpu/mediatek/mali-valhall/base/arm/memory_group_manager/Makefile
++++ b/drivers/gpu/mediatek/mali-valhall/base/arm/memory_group_manager/Makefile
+@@ -26,6 +26,6 @@ subdir-ccflags-y += $(ccflags-y)
+ 
+ ifeq ($(CONFIG_MALI_MEMORY_GROUP_MANAGER), y)
+ #obj-m := memory_group_manager.o
+-obj-m += mali_mgm.o
++obj-y += mali_mgm.o
+ mali_mgm-y := memory_group_manager.o
+ endif
+diff --git a/drivers/gpu/mediatek/mali-valhall/base/arm/protected_memory_allocator/Makefile b/drivers/gpu/mediatek/mali-valhall/base/arm/protected_memory_allocator/Makefile
+index 08f0a4b..2d6c7a5 100644
+--- a/drivers/gpu/mediatek/mali-valhall/base/arm/protected_memory_allocator/Makefile
++++ b/drivers/gpu/mediatek/mali-valhall/base/arm/protected_memory_allocator/Makefile
+@@ -27,6 +27,6 @@ subdir-ccflags-y += $(ccflags-y)
+ 
+ ifeq ($(CONFIG_MALI_PROTECTED_MEMORY_ALLOCATOR), y)
+ #obj-m := protected_memory_allocator.o
+-obj-m += mali_prot_alloc.o
++obj-y += mali_prot_alloc.o
+ mali_prot_alloc-y := protected_memory_allocator.o
+ endif
+diff --git a/drivers/gpu/mediatek/mali-valhall/gpu/arm/midgard/Kbuild-mtk-custom-env b/drivers/gpu/mediatek/mali-valhall/gpu/arm/midgard/Kbuild-mtk-custom-env
+index c26149b..1a8b34e 100644
+--- a/drivers/gpu/mediatek/mali-valhall/gpu/arm/midgard/Kbuild-mtk-custom-env
++++ b/drivers/gpu/mediatek/mali-valhall/gpu/arm/midgard/Kbuild-mtk-custom-env
+@@ -18,7 +18,6 @@ $(info *GPU [mtk-Kbuild] DEVICE_MODULES_PATH = $(DEVICE_MODULES_PATH))
+ 
+ # build support for a ARM Mali Midgard GPU
+ CONFIG_MALI_MIDGARD := $(CONFIG_MTK_GPU_SUPPORT)
+-CONFIG_MALI_MIDGARD := m
+ 
+ # use mtk platform
+ CONFIG_MALI_PLATFORM_NAME := $(MTK_PLATFORM)
+diff --git a/drivers/gpu/mediatek/mali-valhall/gpu/arm/midgard/Makefile b/drivers/gpu/mediatek/mali-valhall/gpu/arm/midgard/Makefile
+index e886411..65d24c9 100644
+--- a/drivers/gpu/mediatek/mali-valhall/gpu/arm/midgard/Makefile
++++ b/drivers/gpu/mediatek/mali-valhall/gpu/arm/midgard/Makefile
+@@ -34,7 +34,7 @@ CONFIG_MALI_MIDGARD_DVFS := y
+ CONFIG_MALI_DEVFREQ := y
+ CONFIG_MALI_PMU_LP4 := y
+ CONFIG_MALI_PMU_CPB128 := n
+-CONFIG_MALI_SCMI_ENABLE := y
++CONFIG_MALI_SCMI_ENABLE := n
+ CONFIG_LARGE_PAGE_SUPPORT := y
+ CONFIG_MALI_TRACE_POWER_GPU_WORK_PERIOD := y
+ 
+@@ -49,7 +49,7 @@ CONFIG_MALI_MTK_DIAGNOSIS_MODE := y
+ CONFIG_MALI_MTK_KE_DUMP_FWLOG := y
+ CONFIG_MALI_MTK_CSG_DOORBELL_RECOVERY := n
+ CONFIG_MALI_MTK_CM7_TRACE := n
+-CONFIG_MTK_GPU_SWPM_SUPPORT := y
++CONFIG_MTK_GPU_SWPM_SUPPORT := n
+ CONFIG_MALI_MTK_DEBUG_DUMP := y
+ CONFIG_MALI_MTK_PROTECTED_PATCH := y
+ CONFIG_MALI_MTK_LOG_BUFFER := y
+diff --git a/drivers/gpu/mediatek/mali-valhall/gpu/arm/midgard/platform/mtk_platform_common/Kbuild b/drivers/gpu/mediatek/mali-valhall/gpu/arm/midgard/platform/mtk_platform_common/Kbuild
+index 2f1d7c4..e6a8d91 100644
+--- a/drivers/gpu/mediatek/mali-valhall/gpu/arm/midgard/platform/mtk_platform_common/Kbuild
++++ b/drivers/gpu/mediatek/mali-valhall/gpu/arm/midgard/platform/mtk_platform_common/Kbuild
+@@ -68,14 +68,6 @@ ifeq ($(CONFIG_MTK_GPU_SWPM_SUPPORT),y)
+     mali_kbase-y += $(curr)/mtk_mfg_counter.o
+ endif ## CONFIG_MTK_GPU_SWPM_SUPPORT ##
+ 
+-ifeq ($(CONFIG_MALI_MTK_DEBUG_DUMP),y)
+-    mali_kbase-y += $(curr)/mtk_platform_debug_dump_csg.o
+-    mali_kbase-y += $(curr)/mtk_platform_debug_dump_cpu.o
+-    mali_kbase-y += $(curr)/mtk_platform_debug_dump_kcpu.o
+-    mali_kbase-y += $(curr)/mtk_platform_debug_dump_gpu.o
+-    mali_kbase-y += $(curr)/mtk_platform_debug_dump_gpu_debugfs.o
+-endif ## CONFIG_MALI_MTK_DEBUG_DUMP ##
+-
+ ifeq ($(CONFIG_MALI_MTK_WHITEBOX_FORCE_HARD_RESET),y)
+     mali_kbase-y += $(curr)/mtk_platform_whitebox_force_hard_reset.o
+ endif ## CONFIG_MALI_MTK_WHITEBOX_FORCE_HARD_RESET ##
+diff --git a/drivers/misc/xaga-marker-writer.c b/drivers/misc/xaga-marker-writer.c
+index b2ae0ec..f4a7c22 100644
+--- a/drivers/misc/xaga-marker-writer.c
++++ b/drivers/misc/xaga-marker-writer.c
+@@ -189,12 +189,14 @@ static bool xaga_head_want(const char *buf, int n)
+ 		"disp_aal", "disp_gamma", "disp_dither", "disp_tdshp", "smi_pd_", "rt5133-gpio", "debug-kinfo",
+ 		"usbcore:", "xhci-mtk", "hub ", "u2_phy_instance", "u3_phy_instance",
+ 		"device src:", "host src:", "u2_intr:", "u3_intr:",
++		"IVivoConfigStore",
+ 	};
+ 	static const char * const keys[] = {
+ 		"Z8USB:", "Z8DIAG: dev ", "Z8DIAG: mtu3", "cfg_link",
+ 		"mtu3_gadget", "pullup", "adbd", "vusbd", "functionfs",
+-		"configfs", "usb_gadget", "mali", "gpufreq", "mt6895-afe",
+-		"zygote", "surfaceflinger", "hwcomposer", "boot_completed",
++		"configfs", "usb_gadget", "mali", "gpufreq", "gpueb",
++		"mt6895-afe", "mt6895-mt6368", "mt6368", "snd-soc",
++		"zygote", "surfaceflinger", "hwcomposer", "boot_completed",
+ 		"XAGA-WDT", "deferred probe", "failed with error",
+ 		"Oops", "Kernel panic", "Unable to handle", "BUG:", "UBSAN:",
+ 	};
+diff --git a/sound/soc/mediatek/common/Makefile b/sound/soc/mediatek/common/Makefile
+index d8f2a15..4b9c312 100644
+--- a/sound/soc/mediatek/common/Makefile
++++ b/sound/soc/mediatek/common/Makefile
+@@ -15,15 +15,15 @@ subdir-ccflags-y += -I$(srctree)/drivers/misc/mediatek/adsp/include
+ # common driver
+ obj-$(CONFIG_SND_SOC_MEDIATEK) += snd-soc-mtk-common.o
+-snd-soc-mtk-common-objs += mtk-afe-platform-driver.o mtk-afe-fe-dai.o mtk-mmap-ion.o
++snd-soc-mtk-common-y += mtk-mmap-ion.o
+ snd-soc-mtk-common-$(CONFIG_MTK_ECCCI_DRIVER) += mtk-usip.o
+ snd-soc-mtk-common-$(CONFIG_SND_SOC_MTK_SRAM) += mtk-sram-manager.o
+ snd-soc-mtk-common-$(CONFIG_SND_SOC_MTK_SMART_PHONE) += mtk-sp-pcm-ops.o mtk-afe-debug.o
+ 
+ # functions for external modules
+-obj-m += mtk-afe-external.o
++obj-$(CONFIG_SND_SOC_MEDIATEK) += mtk-afe-external.o
+ 
+ # speaker dynamic detect
+-obj-m += mtk-sp-spk-amp.o
++obj-$(CONFIG_SND_SOC_MEDIATEK) += mtk-sp-spk-amp.o
+ 
+ # BT CVSD driver
+ obj-$(CONFIG_SND_SOC_MTK_BTCVSD) += mtk-btcvsd.o
