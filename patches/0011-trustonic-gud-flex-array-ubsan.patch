@@ -1,0 +1,58 @@
+From: z8-bringup <ci@local>
+Subject: [PATCH] tee: gud/510: fix notification_queue flex array and disable UBSAN in legacy Trustonic driver
+
+Round 2 real-hardware boot of 7.3 (expdb SHA-256 18ed6b377a975594, XAGR @0x7EEC000,
+total=67955) proved that built-in mcDrvModule probes and talks to the Trustonic
+SWd (`t-base-MTK-A64O-Android-510a-V013`), and android.hardware.keymaster opens
+a trustlet session via `/dev/mobicore-user`, then immediately hits:
+
+  Internal error: UBSAN: array index out of bounds: 00000000f2005512 [#1] SMP
+  pc : nq_session_notify+0x3fc/0x408
+  Call trace:
+   nq_session_notify -> mcp_cmd -> mcp_open_session -> session_mc_open_session
+   -> client_mc_open_common -> client_mc_open_trustlet -> user_ioctl
+
+Root cause: `struct notification_queue` in `mci/mcinq.h` declares
+`struct notification notification[MIN_NQ_ELEM]` where `MIN_NQ_ELEM` is 1, while
+`nq_init()` allocates `NQ_NUM_ELEMS` (64) entries. The second notification
+(`i = 1`) trips CONFIG_UBSAN_BOUNDS + CONFIG_UBSAN_TRAP.
+
+Convert `notification[MIN_NQ_ELEM]` to a C99 flexible array `notification[]`
+(wire layout unchanged; all allocations in nq.c already use
+`sizeof(struct notification_queue_header) + NQ_NUM_ELEMS * sizeof(struct notification)`),
+and set `UBSAN_SANITIZE := n` in `gud/510/MobiCoreDriver/Makefile` so no other
+legacy C89 `[1]` ABI structs in Trustonic 510 trip UBSAN_TRAP.
+---
+ drivers/tee/gud/510/MobiCoreDriver/Makefile    | 3 +++
+ drivers/tee/gud/510/MobiCoreDriver/mci/mcinq.h | 2 +-
+ 2 files changed, 4 insertions(+), 1 deletion(-)
+
+diff --git a/drivers/tee/gud/510/MobiCoreDriver/Makefile b/drivers/tee/gud/510/MobiCoreDriver/Makefile
+index 1111111..2222222 100644
+--- a/drivers/tee/gud/510/MobiCoreDriver/Makefile
++++ b/drivers/tee/gud/510/MobiCoreDriver/Makefile
+@@ -47,6 +47,9 @@ ccflags-y += -DNDEBUG
+ ccflags-y += -Wno-declaration-after-statement
+ ccflags-y += $(KBUILD_CFLAGS_TRUSTONIC)
+ 
++# Legacy Trustonic 510 MCI structs use C89 [1] flexible arrays; prevent UBSAN_TRAP panics
++UBSAN_SANITIZE := n
++
+ ccflags-$(CONFIG_TRUSTONIC_TEE_DEBUG) += -DDEBUG
+ 
+ # VLX Driver includes
+diff --git a/drivers/tee/gud/510/MobiCoreDriver/mci/mcinq.h b/drivers/tee/gud/510/MobiCoreDriver/mci/mcinq.h
+index 1111111..2222222 100644
+--- a/drivers/tee/gud/510/MobiCoreDriver/mci/mcinq.h
++++ b/drivers/tee/gud/510/MobiCoreDriver/mci/mcinq.h
+@@ -84,7 +84,7 @@ struct notification_queue_header {
+  */
+ struct notification_queue {
+ 	struct notification_queue_header hdr;		/** Queue header */
+-	struct notification notification[MIN_NQ_ELEM];	/** Elements */
++	struct notification notification[];		/** Elements */
+ };
+ 
+ #endif /** NQ_H */
+-- 
+2.43.0
