@@ -1,0 +1,19 @@
+From: z8-bringup <ci@local>
+Subject: [PATCH] memory: mediatek: emi-cen: add missing return 0 in built-in initcall
+
+emicen_init_mpu_ap_region() is declared static int __init under
+#if !defined(MODULE) and omitted a return statement, failing Clang
+-Werror,-Wreturn-type when CONFIG_MTK_EMI=y.
+---
+diff --git a/drivers/memory/mediatek/emi-cen.c b/drivers/memory/mediatek/emi-cen.c
+index 9d3ac22..9bd7d8a 100644
+--- a/drivers/memory/mediatek/emi-cen.c
++++ b/drivers/memory/mediatek/emi-cen.c
+@@ -194,6 +194,7 @@ static struct emi_cen *global_emi_cen;
+ static int __init emicen_init_mpu_ap_region(void)
+ {
+ 	emimpu_ap_region_init();
++	return 0;
+ }
+ late_initcall_sync(emicen_init_mpu_ap_region);
+ #endif
