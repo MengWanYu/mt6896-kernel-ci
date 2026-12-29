@@ -1,0 +1,160 @@
+drm/mediatek: mml: fix probe drvdata/comp_master_init order and subcomp ioremap
+
+In mml_probe(), comp_master_init() ran before mml_sys_create() and
+platform_set_drvdata(pdev, mml). When all MML subcomponents are built-in,
+component_add_typed() inside mml_sys_create() synchronously invokes
+master_bind() -> sys_bind(), dereferencing NULL drvdata at offset 0x198
+(mml->sys), while sys->comp_cnt is still 0.
+
+Also, comp_init() called devm_platform_get_and_ioremap_resource() for
+every subcomponent of the same mmlsys platform_device, failing with -EBUSY
+for subcomponents 1..N.
+
+- Use platform_get_resource() + devm_ioremap() in comp_init().
+- Set drvdata, create mml->sys, and create cmdq mboxes before comp_master_init().
+- Set sys->comp_cnt and racing event properties before component_add().
+- Add Z8DIAG breadcrumbs in mtk_drm_crtc_first_enable().
+
+---
+diff --git a/drivers/gpu/drm/mediatek/mediatek_v2/mtk_drm_crtc.c b/drivers/gpu/drm/mediatek/mediatek_v2/mtk_drm_crtc.c
+index eea16c1..e0a2f16 100644
+--- a/drivers/gpu/drm/mediatek/mediatek_v2/mtk_drm_crtc.c
++++ b/drivers/gpu/drm/mediatek/mediatek_v2/mtk_drm_crtc.c
+@@ -19483,6 +19483,7 @@ void mtk_drm_crtc_first_enable(struct drm_crtc *crtc)
+ 
+ 		mtk_crtc_start_trig_loop(crtc);
+ 	}
++	pr_warn("Z8DIAG: first_enable crtc%u after trig_loop\n", crtc_id);
+ 
+ 	for_each_comp_in_cur_crtc_path(comp, mtk_crtc, i ,j) {
+ 		if (mtk_ddp_comp_get_type(comp->id) == MTK_OVL_EXDMA)
+@@ -19501,6 +19502,7 @@ void mtk_drm_crtc_first_enable(struct drm_crtc *crtc)
+ 
+ 	/* 3. Regsister configuration */
+ 	mtk_crtc_first_enable_ddp_config(mtk_crtc);
++	pr_warn("Z8DIAG: first_enable crtc%u after ddp_config\n", crtc_id);
+ 
+ 	if (disp_helper_get_stage() == DISP_HELPER_STAGE_NORMAL) {
+ 		/* 4. power on mtcmos & init apsrc*/
+@@ -19543,6 +19545,7 @@ void mtk_drm_crtc_first_enable(struct drm_crtc *crtc)
+ 
+ 	/* 7. set vblank*/
+ 	drm_crtc_vblank_on(crtc);
++	pr_warn("Z8DIAG: first_enable crtc%u vblank_on ok\n", crtc_id);
+ 
+ 	/* 8. enable fake vsync if necessary */
+ 	mtk_drm_fake_vsync_switch(crtc, true);
+diff --git a/drivers/gpu/drm/mediatek/mml/mtk-mml-driver.c b/drivers/gpu/drm/mediatek/mml/mtk-mml-driver.c
+index f3cbf8e..c076282 100644
+--- a/drivers/gpu/drm/mediatek/mml/mtk-mml-driver.c
++++ b/drivers/gpu/drm/mediatek/mml/mtk-mml-driver.c
+@@ -389,11 +389,16 @@ static s32 comp_init(struct platform_device *pdev, struct mml_comp *comp,
+ 	const char *clkname;
+ 	int i, ret;
+ 
+-	comp->base = devm_platform_get_and_ioremap_resource(pdev, 0, &res);
++	res = platform_get_resource(pdev, IORESOURCE_MEM, 0);
+ 	if (!res) {
+ 		dev_err(dev, "failed to get resource\n");
+ 		return -EINVAL;
+ 	}
++	comp->base = devm_ioremap(dev, res->start, resource_size(res));
++	if (!comp->base) {
++		dev_err(dev, "failed to ioremap resource\n");
++		return -ENOMEM;
++	}
+ 	comp->base_pa = res->start;
+ 
+ 	/* ignore clks if clkpropname is null as subcomponent */
+@@ -1040,16 +1045,13 @@ static int mml_probe(struct platform_device *pdev)
+ 	mml->sram_data.type = TP_BUFFER;
+ 	mml->sram_data.flag = FG_POWER;
+ 
+-	ret = comp_master_init(dev, mml);
+-	if (ret) {
+-		dev_err(dev, "failed to initialize mml component master\n");
+-		goto err_init_master;
+-	}
++	platform_set_drvdata(pdev, mml);
++
+ 	mml->sys = mml_sys_create(pdev, &sys_comp_ops);
+ 	if (IS_ERR(mml->sys)) {
+ 		ret = PTR_ERR(mml->sys);
+ 		dev_err(dev, "failed to init mml sys: %d\n", ret);
+-		goto err_sys_add;
++		goto err_init_master;
+ 	}
+ 
+ 	thread_cnt = of_count_phandle_with_args(
+@@ -1089,8 +1091,13 @@ static int mml_probe(struct platform_device *pdev)
+ 	}
+ 	mml->cmdq_clt_cnt = i;
+ 
+-	platform_set_drvdata(pdev, mml);
++	ret = comp_master_init(dev, mml);
++	if (ret) {
++		dev_err(dev, "failed to initialize mml component master\n");
++		goto err_mbox_create;
++	}
+ 	dbg_probed = true;
++	dev_warn(dev, "Z8DIAG: mml_probe ok clts=%u\n", mml->cmdq_clt_cnt);
+ 
+ 	mml->wake_lock = wakeup_source_register(dev, "mml_pm_lock");
+ 	mml_record_init(mml);
+@@ -1103,9 +1110,8 @@ err_mbox_create:
+ 			cmdq_mbox_destroy(mml->cmdq_clts[i]);
+ 			mml->cmdq_clts[i] = NULL;
+ 		}
+-err_sys_add:
+-	comp_master_deinit(dev);
+ err_init_master:
++	platform_set_drvdata(pdev, NULL);
+ 	devm_kfree(dev, mml);
+ 	return ret;
+ }
+diff --git a/drivers/gpu/drm/mediatek/mml/mtk-mml-sys.c b/drivers/gpu/drm/mediatek/mml/mtk-mml-sys.c
+index 66ed980..3b9fb76 100644
+--- a/drivers/gpu/drm/mediatek/mml/mtk-mml-sys.c
++++ b/drivers/gpu/drm/mediatek/mml/mtk-mml-sys.c
+@@ -1250,6 +1250,18 @@ static int mml_sys_init(struct platform_device *pdev, struct mml_sys *sys,
+ 		}
+ 	}
+ 
++	sys->comp_cnt = comp_cnt;
++
++	/* events for racing mode */
++	of_property_read_u16(dev->of_node, "event-racing-pipe0",
++			     &sys->event_racing_pipe0);
++	of_property_read_u16(dev->of_node, "event-racing-pipe1",
++			     &sys->event_racing_pipe1);
++	of_property_read_u16(dev->of_node, "event-racing-pipe1-next",
++			     &sys->event_racing_pipe1_next);
++	of_property_read_u16(dev->of_node, "event-ir-eof",
++			     &sys->event_ir_eof);
++
+ 	ret = component_add(dev, comp_ops);
+ 	if (ret) {
+ 		dev_err(dev, "failed to add mmlsys comp-%d: %d\n", 0, ret);
+@@ -1263,22 +1275,11 @@ static int mml_sys_init(struct platform_device *pdev, struct mml_sys *sys,
+ 			goto err_comp_add;
+ 		}
+ 	}
+-	sys->comp_cnt = comp_cnt;
+ 
+ 	/* add mmlsys component to match ddp master. */
+ 	/* unlike to mml, to ddp register all components in one binding. */
+ 	if (sys->ddp_comp_en)
+ 		ret = component_add(dev, comp_ops);
+-
+-	/* events for racing mode */
+-	of_property_read_u16(dev->of_node, "event-racing-pipe0",
+-			     &sys->event_racing_pipe0);
+-	of_property_read_u16(dev->of_node, "event-racing-pipe1",
+-			     &sys->event_racing_pipe1);
+-	of_property_read_u16(dev->of_node, "event-racing-pipe1-next",
+-			     &sys->event_racing_pipe1_next);
+-	of_property_read_u16(dev->of_node, "event-ir-eof",
+-			     &sys->event_ir_eof);
+ 	return 0;
+ 
+ err_comp_add:
