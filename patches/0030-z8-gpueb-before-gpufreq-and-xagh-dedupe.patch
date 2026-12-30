@@ -1,0 +1,141 @@
+From: z8-bringup <ci@local>
+Subject: [PATCH] bringup: probe GPUEB before gpufreq and stop XAGH sound spam
+
+R20 (471117e, expdb anchor 0x7FE9000 total 445167) still failed the
+gpufreq wrapper probe with -ENOENT because the gpufreq directory is
+linked before gpueb, so gpufreq_wrapper_init6 runs before __gpueb_init6
+registers the GPUEB IPI device.  The failure keeps GED and Mali deferred
+and leaves SurfaceFlinger without /dev/mali0.
+
+1. drivers/gpu/mediatek/Makefile: link gpueb/ before gpufreq/ so
+   gpueb_ipi_init() registers the IPI device first.
+2. drivers/soc/mediatek/mtk-mbox.c: treat the missing mboxN_init
+   resource as optional (GPUEB DT has no mbox0_init) and guard the
+   corresponding register write.
+3. drivers/regulator/mt6368-regulator.c: pass the parent PMIC of_node
+   so MT6368 regulators are registered with their DT regulator nodes and
+   the codec's reg_vaud18-supply can resolve.
+4. drivers/misc/xaga-marker-writer.c: skip repeated identical messages
+   in XAGH (sound deferral loop filled the 3568-byte buffer before
+   userspace), and capture mt6368-sound/AFE/kbase diagnostic lines.
+
+---
+diff --git a/drivers/gpu/mediatek/Makefile b/drivers/gpu/mediatek/Makefile
+index f7edffc03..a537fd4e4 100644
+--- a/drivers/gpu/mediatek/Makefile
++++ b/drivers/gpu/mediatek/Makefile
+@@ -27,7 +27,8 @@ endif
+ 
+ obj-$(CONFIG_MTK_GPU_SUPPORT) += ged/
+ obj-$(CONFIG_MTK_GPU_SUPPORT) += hal/
+-obj-$(CONFIG_MTK_GPU_SUPPORT) += gpufreq/
+ obj-$(CONFIG_MTK_GPU_SUPPORT) += gpu_bm/
+-obj-$(CONFIG_MTK_GPU_SUPPORT)+= gpueb/
++# gpueb must register its IPI device before the gpufreq wrapper probes it.
++obj-$(CONFIG_MTK_GPU_SUPPORT) += gpueb/
++obj-$(CONFIG_MTK_GPU_SUPPORT) += gpufreq/
+ obj-$(CONFIG_MTK_GPU_SUPPORT) += mali-valhall/
+diff --git a/drivers/misc/xaga-marker-writer.c b/drivers/misc/xaga-marker-writer.c
+index e5e07a917..ceaf0d775 100644
+--- a/drivers/misc/xaga-marker-writer.c
++++ b/drivers/misc/xaga-marker-writer.c
+@@ -194,8 +194,9 @@ static bool xaga_head_want(const char *buf, int n)
+ 	static const char * const keys[] = {
+ 		"Z8USB:", "Z8DIAG: dev ", "Z8DIAG: mtu3", "cfg_link",
+ 		"mtu3_gadget", "pullup", "adbd", "vusbd", "functionfs",
+-		"configfs", "usb_gadget", "mali", "gpufreq", "gpueb",
+-		"mt6895-afe", "mt6895-mt6368", "mt6368", "snd-soc",
++		"configfs", "usb_gadget", "mali", "kbase", "gpufreq", "gpueb",
++		"mt6895-afe", "mt6895_afe", "mt6368-sound", "mt6368_platform",
++		"snd-soc", "snd_soc", "register_card",
+ 		"zygote", "surfaceflinger", "hwcomposer", "boot_completed",
+ 		"XAGA-WDT", "deferred probe", "failed with error",
+ 		"Oops", "Kernel panic", "Unable to handle", "BUG:", "UBSAN:",
+@@ -222,15 +223,37 @@ static void xaga_head_init(void)
+ 	writel(0, xaga_mr_base + XAGA_HEAD_LEN_OFF);
+ }
+ 
++static u32 xaga_head_seen[16];
++static u32 xaga_head_seen_idx;
++
++static u32 xaga_head_hash(const char *buf, int n)
++{
++	u32 h = 2166136261U;
++	int i;
++
++	for (i = 0; i < n; i++) {
++		h ^= (u8)buf[i];
++		h *= 16777619U;
++	}
++	return h ? h : 1;
++}
++
+ static void xaga_head_record(const char *buf, int n)
+ {
+ 	u32 cap = XAGA_HEAD_DATA_CAP;
++	u32 h;
+ 	int i;
+ 
+ 	if (!xaga_mr_base || xaga_head_len >= cap || n <= 0)
+ 		return;
+ 	if (!xaga_head_want(buf, n))
+ 		return;
++	h = xaga_head_hash(buf, n);
++	for (i = 0; i < ARRAY_SIZE(xaga_head_seen); i++) {
++		if (xaga_head_seen[i] == h)
++			return;
++	}
++	xaga_head_seen[xaga_head_seen_idx++ % ARRAY_SIZE(xaga_head_seen)] = h;
+ 	for (i = 0; i < n && xaga_head_len < cap; i++) {
+ 		writeb(buf[i], xaga_mr_base + XAGA_HEAD_DATA_OFF + xaga_head_len);
+ 		xaga_head_len++;
+diff --git a/drivers/regulator/mt6368-regulator.c b/drivers/regulator/mt6368-regulator.c
+index 04e914769..16fc87ec9 100644
+--- a/drivers/regulator/mt6368-regulator.c
++++ b/drivers/regulator/mt6368-regulator.c
+@@ -640,6 +640,8 @@ static int mt6368_regulator_probe(struct platform_device *pdev)
+ 	int i, ret;
+ 
+ 	config.dev = pdev->dev.parent;
++	if (pdev->dev.parent)
++		config.of_node = pdev->dev.parent->of_node;
+ 	config.regmap = dev_get_regmap(pdev->dev.parent, NULL);
+ 	for (i = 0; i < MT6368_MAX_REGULATOR; i++) {
+ 		info = &mt6368_regulators[i];
+diff --git a/drivers/soc/mediatek/mtk-mbox.c b/drivers/soc/mediatek/mtk-mbox.c
+index 84379ccda..e56b6631d 100644
+--- a/drivers/soc/mediatek/mtk-mbox.c
++++ b/drivers/soc/mediatek/mtk-mbox.c
+@@ -359,7 +359,8 @@ int mtk_mbox_set_base_reg(struct mtk_mbox_device *mbdev, unsigned int mbox,
+ 		return MBOX_PARA_ERR;
+ 
+ 	minfo = &(mbdev->info_table[mbox]);
+-	writel(addr, minfo->init_base_reg);
++	if (minfo->init_base_reg)
++		writel(addr, minfo->init_base_reg);
+ 
+ 
+ 	return MBOX_DONE;
+@@ -738,12 +739,18 @@ int mtk_mbox_probe(struct platform_device *pdev, struct mtk_mbox_device *mbdev,
+ 
+ 		minfo->slot = (unsigned int)resource_size(res)/MBOX_SLOT_SIZE;
+ 
+-		/*init reg*/
++		/*init reg (optional: some tinysys mbox blocks have no init reg)*/
+ 		snprintf(name, sizeof(name), "mbox%d_init", mbox);
+ 		res = platform_get_resource_byname(pdev, IORESOURCE_MEM, name);
+-		minfo->init_base_reg = devm_ioremap_resource(dev, res);
+-		if (IS_ERR((void const *) minfo->init_base_reg))
+-			pr_err("MBOX %d can't find init reg\n", mbox);
++		if (res) {
++			minfo->init_base_reg = devm_ioremap_resource(dev, res);
++			if (IS_ERR((void const *) minfo->init_base_reg)) {
++				pr_err("MBOX %d can't map init reg\n", mbox);
++				minfo->init_base_reg = NULL;
++			}
++		} else {
++			minfo->init_base_reg = NULL;
++		}
+ 		/*set irq reg*/
+ 		snprintf(name, sizeof(name), "mbox%d_set", mbox);
+ 		res = platform_get_resource_byname(pdev, IORESOURCE_MEM, name);
