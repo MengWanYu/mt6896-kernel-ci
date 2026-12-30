@@ -1,0 +1,220 @@
+From: z8-bringup <ci@local>
+Subject: [PATCH] bringup: bind Mali PMA with vendor DT names, build MT6368 ADC/eFuse in, extend XAGH
+
+R21 RAM boot (expdb sha16 75f513eeb873ab41, XAGR 0x7E29000, total
+456242) finally reaches Mali probe, but XAGH ends at
+"GPU metrics tracepoint" because its 3568-byte buffer is consumed by
+GPUEB/GPUFREQ/GED INFO lines before kbase_mem_init() and
+kbase_csf_protected_memory_init().  Static review of the vendor DTS shows
+/protected-memory-allocator uses underscore properties (gpr_offset,
+gpr_id, gmpu_table_size, protected_reserve_size) while the 7.3 PMA driver
+only reads hyphenated names, so psize==0 and PMA fails with -ENODEV; Mali
+then defers forever on "Protected memory allocator is not ready" and
+there is no /dev/mali0.  On the audio side, R21 out.config still has
+CONFIG_MEDIATEK_SPMI_PMIC_ADC=m and CONFIG_MT635X_EFUSE=m, so the MT6368
+codec and ACCDET drivers block on -EPROBE_DEFER from devm_iio_channel_get
+and devm_nvmem_device_get and the MT6895/MT6368 card never registers.
+
+1. protected_memory_allocator.c: accept both hyphenated and underscored
+   DT properties (pma_dt_read_u32), initialize the parsed variables, and
+   log the GPR page value read from GPUEB.
+2. xaga-marker-writer.c: filter GPUEB/GPUFREQ/GED INFO and userspace AVC
+   / service start noise, add Mali MGM/PMA/device-init, audio ADC/eFuse
+   and Z8DIAG keys, and add a second non-wrapping XAGK block at
+   0x1100..0x1FFF (stage marker at 0x1000 untouched) so late probe lines
+   survive after XAGH fills.
+3. configs/z8_minimal.config: build MEDIATEK_SPMI_PMIC_ADC and
+   MT635X_EFUSE into the kernel (y) instead of modules.
+
+---
+diff --git a/drivers/gpu/mediatek/mali-valhall/base/arm/protected_memory_allocator/protected_memory_allocator.c b/drivers/gpu/mediatek/mali-valhall/base/arm/protected_memory_allocator/protected_memory_allocator.c
+--- a/drivers/gpu/mediatek/mali-valhall/base/arm/protected_memory_allocator/protected_memory_allocator.c
++++ b/drivers/gpu/mediatek/mali-valhall/base/arm/protected_memory_allocator/protected_memory_allocator.c
+@@ -817,6 +817,22 @@
+ #if IS_ENABLED(CONFIG_MALI_MTK_GPU_PROTECTED_MEMORY_SUPPORT)
+ /* Below macro is hard coded*/
+ #define GPR(X, Y) (X + (Y << 2))
++
++/* The MT6368/MT6895 vendor DTS uses underscore property names while this
++ * driver was written for hyphenated ones.  Accept both bindings.
++ */
++static u32 pma_dt_read_u32(struct device_node *np, const char *name,
++			   const char *legacy_name)
++{
++	u32 val = 0;
++
++	if (!of_property_read_u32(np, name, &val))
++		return val;
++	if (legacy_name && !of_property_read_u32(np, legacy_name, &val))
++		return val;
++	return 0;
++}
++
+ #if !IS_ENABLED(CONFIG_MALI_MTK_GPU_PMA_PAGE_HEAP)
+ static int get_gpueb_gpr_val_v1(struct platform_device *pdev, uint32_t gpr_id, uint64_t *p_GPR_target_64)
+ {
+@@ -840,7 +856,7 @@
+ 		return -ENODEV;
+ 	}
+ 
+-	of_property_read_u32(np, "gpr-offset", &gpr_offset);
++	gpr_offset = pma_dt_read_u32(np, "gpr-offset", "gpr_offset");
+ 
+ 	if(!gpr_offset) {
+ 		dev_err(&pdev->dev, "can't have GPR offset access\n");
+@@ -861,6 +877,8 @@
+ 	/* Note GPR is 32 bits */
+ 	*p_GPR_target_64 = *(uint32_t*)GPR_target;
+ 	devm_iounmap(&pdev->dev, gpueb_base);
++	dev_info(&pdev->dev, "GPR(%u) page=0x%llx\n", gpr_id,
++		 (unsigned long long)*p_GPR_target_64);
+ 
+ 	return 0;
+ }
+@@ -913,9 +931,9 @@
+ 	phys_addr_t rmem_base = 0;
+ 	size_t rmem_size;
+ 	size_t alloc_bitmap_pages_arr_size;
+-	uint64_t GPR_target_64;
++	uint64_t GPR_target_64 = 0;
+ #endif /* CONFIG_MALI_MTK_GPU_PMA_PAGE_HEAP */
+-	uint32_t gpr_id, gmpu_table_size, psize, pma_version;
++	uint32_t gpr_id = 0, gmpu_table_size = 0, psize = 0, pma_version = 0;
+ #if IS_ENABLED(CONFIG_MALI_MTK_GPU_PMA_PAGE_HEAP_2MB)
+ 	struct protected_memory_allocation *pma;
+ #endif /* CONFIG_MALI_MTK_GPU_PMA_PAGE_HEAP_2MB */
+@@ -941,16 +959,16 @@
+ 		dev_info(&pdev->dev, "Skip init gpu iommu\n");
+ 	}
+ #endif /* CONFIG_MALI_MTK_GPU_IOMMU */
+-	of_property_read_u32(np, "gmpu-table-size", &gmpu_table_size);
+-	of_property_read_u32(np, "gpr-id", &gpr_id);
+-	of_property_read_u32(np, "protected-reserve-size", &psize);
++	gmpu_table_size = pma_dt_read_u32(np, "gmpu-table-size", "gmpu_table_size");
++	gpr_id = pma_dt_read_u32(np, "gpr-id", "gpr_id");
++	psize = pma_dt_read_u32(np, "protected-reserve-size", "protected_reserve_size");
+ 
+ 	if(!psize) {
+ 		dev_err(&pdev->dev, "can't find reserved-memory\n");
+ 		return -ENODEV;
+ 	}
+ 
+-	of_property_read_u32(np, "pma-version", &pma_version);
++	pma_version = pma_dt_read_u32(np, "pma-version", "pma_version");
+ #if IS_ENABLED(CONFIG_MALI_MTK_GPU_PMA_PAGE_HEAP)
+ 	of_node_put(np);
+ 	epma_dev = devm_kzalloc(&pdev->dev, sizeof(*epma_dev), GFP_KERNEL);
+diff --git a/drivers/misc/xaga-marker-writer.c b/drivers/misc/xaga-marker-writer.c
+--- a/drivers/misc/xaga-marker-writer.c
++++ b/drivers/misc/xaga-marker-writer.c
+@@ -168,17 +168,24 @@
+ static void xaga_lkfb_write(const char *s, int n);
+ 
+ /*
+- * Filtered non-wrapping early-boot log (XAGH) in unused header 0x0200..0x0FFF.
+- * Preserves critical USB/DRM/DMA-BUF/IOMMU/panel/init lines even when userspace
+- * wraps the 56 KB XAGR text ring at 0x2000.
++ * Filtered non-wrapping log blocks in unused header space: XAGH at
++ * 0x0200..0x0FFF (stage marker stays at 0x1000) and overflow XAGK at
++ * 0x1100..0x1FFF.  Preserves critical USB/GPU/audio/DRM/init lines even
++ * when userspace wraps the 56 KB XAGR text ring at 0x2000.
+  */
+ #define XAGA_HEAD_MAGIC_OFF	0x0200U
+ #define XAGA_HEAD_LEN_OFF	0x0204U
+ #define XAGA_HEAD_DATA_OFF	0x0210U
+ #define XAGA_HEAD_DATA_CAP	(0x1000U - XAGA_HEAD_DATA_OFF)
+ #define XAGA_HEAD_MAGIC		0x48474158UL	/* "XAGH" */
++#define XAGA_HEAD2_MAGIC_OFF	0x1100U
++#define XAGA_HEAD2_LEN_OFF	0x1104U
++#define XAGA_HEAD2_DATA_OFF	0x1110U
++#define XAGA_HEAD2_DATA_CAP	(0x1FE0U - XAGA_HEAD2_DATA_OFF)
++#define XAGA_HEAD2_MAGIC	0x4B474158UL	/* "XAGK" */
+ 
+ static u32 xaga_head_len;
++static u32 xaga_head2_len;
+ 
+ static bool xaga_head_want(const char *buf, int n)
+ {
+@@ -189,14 +196,25 @@
+ 		"disp_aal", "disp_gamma", "disp_dither", "disp_tdshp", "smi_pd_", "rt5133-gpio", "debug-kinfo",
+ 		"usbcore:", "xhci-mtk", "hub ", "u2_phy_instance", "u3_phy_instance",
+ 		"device src:", "host src:", "u2_intr:", "u3_intr:",
+-		"IVivoConfigStore",
++		"[GPU/EB][INFO]", "[GPU/FREQ][INFO]", "[GPU/GED][INFO]",
++		"@mtk_logbuffer_init", "Sleep mode:", "GPU PM Callback",
++		"servicemanager: Caller", "avc:", "libprocessgroup:",
++		"init: starting service", "init: ... started service",
++		"init: Control message", "binder: release", "binder: undelivered",
++		"binder: send failed reply", "IVivoConfigStore",
+ 	};
+ 	static const char * const keys[] = {
+-		"Z8USB:", "Z8DIAG: dev ", "Z8DIAG: mtu3", "cfg_link",
++		"Z8USB:", "Z8DIAG:", "cfg_link",
+ 		"mtu3_gadget", "pullup", "adbd", "vusbd", "functionfs",
+ 		"configfs", "usb_gadget", "mali", "kbase", "gpufreq", "gpueb",
+-		"mt6895-afe", "mt6895_afe", "mt6368-sound", "mt6368_platform",
+-		"snd-soc", "snd_soc", "register_card",
++		"mt6895-afe", "mt6895_afe", "mt6895-mt6368", "mt6368", "accdet",
++		"snd-soc", "snd_soc", "register_card", "card not instantiated",
++		"Memory group manager", "mGMM init", "Protected memory",
++		"protected-memory-allocator", "Using on addr", "GPR(",
++		"can't find reserved-memory", "can't have GPR", "can't get gpueb gpr",
++		"error = ", "initialization failed", "Device initialization",
++		"Probed as", "not ready", "successfully loaded",
++		"pmic_adc_probe", "mt635x-efuse", "failed to get efuse",
+ 		"zygote", "surfaceflinger", "hwcomposer", "boot_completed",
+ 		"XAGA-WDT", "deferred probe", "failed with error",
+ 		"Oops", "Kernel panic", "Unable to handle", "BUG:", "UBSAN:",
+@@ -219,8 +237,11 @@
+ 	if (!xaga_mr_base)
+ 		return;
+ 	xaga_head_len = 0;
++	xaga_head2_len = 0;
+ 	writel(XAGA_HEAD_MAGIC, xaga_mr_base + XAGA_HEAD_MAGIC_OFF);
+ 	writel(0, xaga_mr_base + XAGA_HEAD_LEN_OFF);
++	writel(XAGA_HEAD2_MAGIC, xaga_mr_base + XAGA_HEAD2_MAGIC_OFF);
++	writel(0, xaga_mr_base + XAGA_HEAD2_LEN_OFF);
+ }
+ 
+ static u32 xaga_head_seen[16];
+@@ -241,10 +262,13 @@
+ static void xaga_head_record(const char *buf, int n)
+ {
+ 	u32 cap = XAGA_HEAD_DATA_CAP;
++	u32 cap2 = XAGA_HEAD2_DATA_CAP;
+ 	u32 h;
+ 	int i;
+ 
+-	if (!xaga_mr_base || xaga_head_len >= cap || n <= 0)
++	if (!xaga_mr_base || n <= 0)
++		return;
++	if (xaga_head_len >= cap && xaga_head2_len >= cap2)
+ 		return;
+ 	if (!xaga_head_want(buf, n))
+ 		return;
+@@ -254,11 +278,20 @@
+ 			return;
+ 	}
+ 	xaga_head_seen[xaga_head_seen_idx++ % ARRAY_SIZE(xaga_head_seen)] = h;
+-	for (i = 0; i < n && xaga_head_len < cap; i++) {
+-		writeb(buf[i], xaga_mr_base + XAGA_HEAD_DATA_OFF + xaga_head_len);
+-		xaga_head_len++;
+-	}
+-	writel(xaga_head_len, xaga_mr_base + XAGA_HEAD_LEN_OFF);
++	if (xaga_head_len < cap) {
++		for (i = 0; i < n && xaga_head_len < cap; i++) {
++			writeb(buf[i], xaga_mr_base + XAGA_HEAD_DATA_OFF + xaga_head_len);
++			xaga_head_len++;
++		}
++		writel(xaga_head_len, xaga_mr_base + XAGA_HEAD_LEN_OFF);
++	}
++	if (xaga_head2_len < cap2) {
++		for (i = 0; i < n && xaga_head2_len < cap2; i++) {
++			writeb(buf[i], xaga_mr_base + XAGA_HEAD2_DATA_OFF + xaga_head2_len);
++			xaga_head2_len++;
++		}
++		writel(xaga_head2_len, xaga_mr_base + XAGA_HEAD2_LEN_OFF);
++	}
+ }
+ 
+ static void xaga_marker_ring_write(const char *buf, int n)
