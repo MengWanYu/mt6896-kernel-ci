@@ -1,0 +1,31 @@
+diff --git a/drivers/gpu/drm/drm_ioctl.c b/drivers/gpu/drm/drm_ioctl.c
+index 75efd6e..112231b 100644
+--- a/drivers/gpu/drm/drm_ioctl.c
++++ b/drivers/gpu/drm/drm_ioctl.c
+@@ -29,6 +29,8 @@
+  */
+ 
+ #include <linux/export.h>
++#include <linux/atomic.h>
++#include <linux/hexdump.h>
+ #include <linux/nospec.h>
+ #include <linux/pci.h>
+ #include <linux/uaccess.h>
+@@ -944,6 +946,17 @@ long drm_ioctl(struct file *filp,
+ 		}
+ 	}
+ 
++	if (unlikely(DRM_IOC_NR(cmd) == 0x45 && DRM_IOC_TYPE(cmd) == DRM_IOCTL_BASE)) {
++		static atomic_t __z8_li = ATOMIC_INIT(0);
++
++		if (atomic_inc_return(&__z8_li) <= 2) {
++			pr_err("Z8LI: cmd=0x%x in=%u out=%u drv=%u ksz=%zu stack=%zu\n",
++				cmd, in_size, out_size, drv_size, ksize, sizeof(stack_kdata));
++			print_hex_dump(KERN_ERR, "Z8LI: ", DUMP_PREFIX_OFFSET, 32, 4,
++				   kdata, 0x180, false);
++		}
++	}
++
+ 	retcode = drm_ioctl_kernel(filp, func, kdata, ioctl->flags);
+ 	if (copy_to_user((void __user *)arg, kdata, out_size) != 0)
+ 		retcode = -EFAULT;
