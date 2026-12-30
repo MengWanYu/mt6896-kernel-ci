@@ -1,0 +1,85 @@
+From: z8-bringup <ci@local>
+Subject: [PATCH] bringup: stop ACCDET IRQ latch storm and make XAGK a true overflow log
+
+R22 RAM boot (expdb sha16 fd8cf7c8c9853f74, XAGR 0x7E68000, total
+22756390) proves the Mali PMA fix works: the driver reads gpr_offset
+0x1fd1c/gpr_id 6, gets GPR(6) page=0x7a300, and logs "Protected memory
+allocator probed successfully" with a 1024-page region at 0x7a300000.
+MT6368 ADC/eFuse built-in also lets ACCDET and the codec bind, but
+accdet_irq_handle() logs "no interrupt detected!" about 440 times/s
+because CON33 has no source while the AUD_TOP latch stays asserted and
+the else branch never acknowledges it.  That printk flood (22 MB in 90 s)
+overwrites the XAGR ring and hides all later userspace logs.  In
+addition XAGH and XAGK were written in parallel with the same lines, so
+both filled before the asynchronous Mali probe finished; XAGK never
+acted as overflow.
+
+1. mt6368-accdet.c: clear a pending ACCDET IRQ latch before requesting
+   the PMIC IRQ, and acknowledge both ACCDET and AUD_TOP status levels in
+   the no-source branch instead of only logging and dumping registers.
+2. xaga-marker-writer.c: make XAGK a true overflow block (write XAGH
+   until full, then XAGK), skip ACCDET register-dump lines, and add
+   PMIC IRQ status keys so the next boot shows Mali/audio late probe and
+   Z8DIAG deferral reasons.
+
+---
+diff --git a/sound/soc/codecs/mt6368-accdet.c b/sound/soc/codecs/mt6368-accdet.c
+--- a/sound/soc/codecs/mt6368-accdet.c
++++ b/sound/soc/codecs/mt6368-accdet.c
+@@ -2365,7 +2365,14 @@
+ 		clear_accdet_eint_check(eintID);
+ 		pmic_eint_queue_work(eintID);
+ 	} else {
+-		pr_notice("%s no interrupt detected!\n", __func__);
++		pr_notice_ratelimited("%s no interrupt detected!\n", __func__);
++		/* A stale ACCDET latch keeps the PMIC IRQ asserted even
++		 * when CON33 has no source; ack both levels before return.
++		 */
++		clear_accdet_int();
++		udelay(10);
++		clear_accdet_int_check();
++		return;
+ 	}
+ 	dump_register();
+ }
+@@ -3297,6 +3304,11 @@
+ 
+ 	accdet_get_efuse();
+ 
++	/* Clear any pending ACCDET latch before enabling the PMIC IRQ. */
++	clear_accdet_int();
++	udelay(10);
++	clear_accdet_int_check();
++
+ 	/* register pmic interrupt */
+ 	accdet->accdet_irq = platform_get_irq(pdev, 0);
+ 	if (accdet->accdet_irq < 0) {
+diff --git a/drivers/misc/xaga-marker-writer.c b/drivers/misc/xaga-marker-writer.c
+--- a/drivers/misc/xaga-marker-writer.c
++++ b/drivers/misc/xaga-marker-writer.c
+@@ -202,6 +202,7 @@
+ 		"init: starting service", "init: ... started service",
+ 		"init: Control message", "binder: release", "binder: undelivered",
+ 		"binder: send failed reply", "IVivoConfigStore",
++		"accdet (0x", "Accdet EINTx support",
+ 	};
+ 	static const char * const keys[] = {
+ 		"Z8USB:", "Z8DIAG:", "cfg_link",
+@@ -215,6 +216,7 @@
+ 		"error = ", "initialization failed", "Device initialization",
+ 		"Probed as", "not ready", "successfully loaded",
+ 		"pmic_adc_probe", "mt635x-efuse", "failed to get efuse",
++		"top_irq_sts", "spmi-pmic",
+ 		"zygote", "surfaceflinger", "hwcomposer", "boot_completed",
+ 		"XAGA-WDT", "deferred probe", "failed with error",
+ 		"Oops", "Kernel panic", "Unable to handle", "BUG:", "UBSAN:",
+@@ -284,8 +286,7 @@
+ 			xaga_head_len++;
+ 		}
+ 		writel(xaga_head_len, xaga_mr_base + XAGA_HEAD_LEN_OFF);
+-	}
+-	if (xaga_head2_len < cap2) {
++	} else if (xaga_head2_len < cap2) {
+ 		for (i = 0; i < n && xaga_head2_len < cap2; i++) {
+ 			writeb(buf[i], xaga_mr_base + XAGA_HEAD2_DATA_OFF + xaga_head2_len);
+ 			xaga_head2_len++;
