@@ -1,22 +1,16 @@
 diff --git a/drivers/gpu/drm/mediatek/mediatek_v2/mtk_layering_rule_base.c b/drivers/gpu/drm/mediatek/mediatek_v2/mtk_layering_rule_base.c
-index 92c233e..34bd663 100644
+index 391a80e..f1642bd 100644
 --- a/drivers/gpu/drm/mediatek/mediatek_v2/mtk_layering_rule_base.c
 +++ b/drivers/gpu/drm/mediatek/mediatek_v2/mtk_layering_rule_base.c
-@@ -3823,8 +3823,15 @@ static int check_disp_info(struct drm_mtk_layering_info *disp_info)
- 			return -1;
- 		}
- 
+@@ -3829,8 +3829,9 @@ static int check_disp_info(struct drm_mtk_layering_info *disp_info)
+ 		 * exist, otherwise the ioctl fails and HWC dereferences an
+ 		 * unfilled result.
+ 		 */
 -		if ((ghead < 0 && gtail >= 0) || (gtail < 0 && ghead >= 0) || (gtail < ghead) ||
 -		    (gtail >= layer_num)) {
-+		/*
-+		 * The stock HWC leaves gles_head/tail at 0 (memset) for displays
-+		 * that carry no layer; only validate the GLES range when layers
-+		 * exist, otherwise the ioctl fails and HWC dereferences an
-+		 * unfilled result.
-+		 */
 +		if (layer_num > 0 &&
 +		    ((ghead < 0 && gtail >= 0) || (gtail < 0 && ghead >= 0) || (gtail < ghead) ||
-+		     (gtail >= layer_num)) {
++		     (gtail >= layer_num))) {
  			dump_disp_info(disp_info, DISP_DEBUG_LEVEL_ERR);
  			DDPPR_ERR("[HRT] gles invalid, disp:%d, head:%d, tail:%d\n", disp_idx,
  				  disp_info->gles_head[disp_idx], disp_info->gles_tail[disp_idx]);
