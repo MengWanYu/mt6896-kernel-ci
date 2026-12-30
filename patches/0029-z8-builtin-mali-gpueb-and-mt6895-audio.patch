@@ -177,3 +177,74 @@ index 8a9c0e1..9c7d3f2 100644
  }
  
  static void _MTKGPUQoS_setupFW(phys_addr_t phyaddr, size_t size)
+diff --git a/drivers/gpu/mediatek/gpufreq/v2/gpufreq_mt6895.c b/drivers/gpu/mediatek/gpufreq/v2/gpufreq_mt6895.c
+index 5e01b83a3..683476d70 100644
+--- a/drivers/gpu/mediatek/gpufreq/v2/gpufreq_mt6895.c
++++ b/drivers/gpu/mediatek/gpufreq/v2/gpufreq_mt6895.c
+@@ -1474,7 +1474,7 @@ void __gpufreq_set_gpm_mode(unsigned int mode)
+ /* API: get core_mask table */
+ struct gpufreq_core_mask_info *__gpufreq_get_core_mask_table(void)
+ {
+-	return g_core_mask_table;
++	return mt6895_core_mask_table;
+ }
+ 
+ /* API: get max number of shader cores */
+diff --git a/drivers/gpu/mediatek/gpufreq/v2/include/gpufreq_mt6895.h b/drivers/gpu/mediatek/gpufreq/v2/include/gpufreq_mt6895.h
+index ca5fed41a..7729363ab 100644
+--- a/drivers/gpu/mediatek/gpufreq/v2/include/gpufreq_mt6895.h
++++ b/drivers/gpu/mediatek/gpufreq/v2/include/gpufreq_mt6895.h
+@@ -97,7 +97,7 @@
+ 	(MFG3_SHADER_STACK0 | MFG4_SHADER_STACK1 | MFG5_SHADER_STACK2 | MFG6_SHADER_STACK4)
+ 
+ #define SHADER_CORE_NUM                 (6)
+-struct gpufreq_core_mask_info g_core_mask_table[] = {
++struct gpufreq_core_mask_info mt6895_core_mask_table[] = {
+ 	{6, GPU_SHADER_PRESENT_6},
+ 	{5, GPU_SHADER_PRESENT_5},
+ 	{4, GPU_SHADER_PRESENT_4},
+diff --git a/drivers/gpu/mediatek/mali-valhall/gpu/arm/midgard/backend/gpu/mali_kbase_pm_driver.c b/drivers/gpu/mediatek/mali-valhall/gpu/arm/midgard/backend/gpu/mali_kbase_pm_driver.c
+index 9060dc9d2..e8e50c11f 100755
+--- a/drivers/gpu/mediatek/mali-valhall/gpu/arm/midgard/backend/gpu/mali_kbase_pm_driver.c
++++ b/drivers/gpu/mediatek/mali-valhall/gpu/arm/midgard/backend/gpu/mali_kbase_pm_driver.c
+@@ -1408,10 +1408,10 @@ static int kbase_pm_mcu_update_state(struct kbase_device *kbdev)
+ 				backend->shaders_avail = desired_mask_alloc_en;
+ #if IS_ENABLED(CONFIG_MALI_MTK_CORE_MASK_SET)
+ 				if (mtk_common_ged_dvfs_get_gov_mask_enable() == 0) {
+-					trace_tracing_mark_write('C',5566, "reinit_gov_core_mask",1);
++					trace_mali_tracing_mark_write('C',5566, "reinit_gov_core_mask",1);
+ 					kbase_pm_ca_set_core_mask(kbdev, PM_CA_COREMASK_TYPE_REWRITE, 0x0);
+ 				}
+-				trace_tracing_mark_write('C',5566, "reinit_gov_core_mask",0);
++				trace_mali_tracing_mark_write('C',5566, "reinit_gov_core_mask",0);
+ #else
+ 				kbase_pm_ca_set_core_mask(kbdev, PM_CA_COREMASK_TYPE_REWRITE, 0x0);
+ #endif
+diff --git a/drivers/gpu/mediatek/mali-valhall/gpu/arm/midgard/mali_linux_trace.h b/drivers/gpu/mediatek/mali-valhall/gpu/arm/midgard/mali_linux_trace.h
+index c43d1151a..f9b4a5d35 100755
+--- a/drivers/gpu/mediatek/mali-valhall/gpu/arm/midgard/mali_linux_trace.h
++++ b/drivers/gpu/mediatek/mali-valhall/gpu/arm/midgard/mali_linux_trace.h
+@@ -501,7 +501,7 @@ static inline const char *__format_trace_str(char type, int pid, const char *nam
+ }
+ #endif /* __TRACE_MALI_GET_VSRTING__ */
+ 
+-TRACE_EVENT(tracing_mark_write,
++TRACE_EVENT(mali_tracing_mark_write,
+ 	TP_PROTO(char type, int pid, const char *name, int value),
+ 	TP_ARGS(type, pid, name, value),
+ 	TP_STRUCT__entry(
+@@ -524,10 +524,10 @@ TRACE_EVENT(tracing_mark_write,
+ 	TP_printk("%s", __format_trace_str(__entry->type, __entry->pid, __get_str(name), __entry->value, __get_str(buf)))
+ );
+ 
+-#define MALI_TRACE_BEGIN(name) trace_tracing_mark_write('B', current->tgid, name, 0)
+-#define MALI_TRACE_END() trace_tracing_mark_write('E', current->tgid, "", 0)
+-#define MALI_TRACE_VALUE(name, value) trace_tracing_mark_write('C', current->tgid, name, value)
+-#define MALI_TRACE_VALUE_TARGET(name, value, pid) trace_tracing_mark_write('C', pid, name, value)
++#define MALI_TRACE_BEGIN(name) trace_mali_tracing_mark_write('B', current->tgid, name, 0)
++#define MALI_TRACE_END() trace_mali_tracing_mark_write('E', current->tgid, "", 0)
++#define MALI_TRACE_VALUE(name, value) trace_mali_tracing_mark_write('C', current->tgid, name, value)
++#define MALI_TRACE_VALUE_TARGET(name, value, pid) trace_mali_tracing_mark_write('C', pid, name, value)
+ #else
+ #define MALI_TRACE_BEGIN(...)
+ #define MALI_TRACE_END()
