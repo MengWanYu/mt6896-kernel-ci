@@ -1,5 +1,5 @@
 diff --git a/drivers/gpu/drm/drm_ioctl.c b/drivers/gpu/drm/drm_ioctl.c
-index 75efd6e..112231b 100644
+index a66424a..e1a84c2 100644
 --- a/drivers/gpu/drm/drm_ioctl.c
 +++ b/drivers/gpu/drm/drm_ioctl.c
 @@ -29,6 +29,8 @@
@@ -11,18 +11,20 @@ index 75efd6e..112231b 100644
  #include <linux/nospec.h>
  #include <linux/pci.h>
  #include <linux/uaccess.h>
-@@ -944,6 +946,17 @@ long drm_ioctl(struct file *filp,
- 		}
- 	}
+@@ -911,6 +913,19 @@ long drm_ioctl(struct file *filp,
+ 	if (ksize > in_size)
+ 		memset(kdata + in_size, 0, ksize - in_size);
  
-+	if (unlikely(DRM_IOC_NR(cmd) == 0x45 && DRM_IOC_TYPE(cmd) == DRM_IOCTL_BASE)) {
++	if (unlikely(DRM_IOC_NR(cmd) == 0x45 &&
++		    DRM_IOC_TYPE(cmd) == DRM_IOCTL_BASE)) {
 +		static atomic_t __z8_li = ATOMIC_INIT(0);
 +
 +		if (atomic_inc_return(&__z8_li) <= 2) {
-+			pr_err("Z8LI: cmd=0x%x in=%u out=%u drv=%u ksz=%zu stack=%zu\n",
-+				cmd, in_size, out_size, drv_size, ksize, sizeof(stack_kdata));
++			pr_err("Z8LI: cmd=0x%x in=%u out=%u drv=%u ksz=%u stack=%zu\n",
++				cmd, in_size, out_size, drv_size, ksize,
++				sizeof(stack_kdata));
 +			print_hex_dump(KERN_ERR, "Z8LI: ", DUMP_PREFIX_OFFSET, 32, 4,
-+				   kdata, 0x180, false);
++					   kdata, 0x180, false);
 +		}
 +	}
 +
