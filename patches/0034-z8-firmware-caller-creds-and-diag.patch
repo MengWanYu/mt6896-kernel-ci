@@ -1,0 +1,301 @@
+Subject: [PATCH] bringup: firmware load with caller creds, fix late diag namespace and AFE log flood
+
+R24 RAM boot (expdb sha16 230adbaf4db02ce2, XAGR 0x7EE6000, total
+509262) shows ACCDET and ASoC diagnostics working: ACCDET uses PMIC
+irq 279 without the latch storm, and card0 is registered
+(/sys/class/sound/controlC0 and pcmC0D0p exist).  Mali still fails on
+every SurfaceFlinger start with
+  mali: loading /vendor/firmware/mali_csffw.bin failed with error -13
+but the SELinux skip message from patch 0033 never appears (0 hits).
+That message comes from fw_get_filesystem_firmware() just after
+kernel_read_file_from_path_initns() fails.  7.3 wraps that read in
+scoped_with_kernel_creds(), so filp_open() runs with kernel SID;
+Android vendor policy labels mali_csffw.bin same_process_hal_file and
+allows the calling HAL domain (surfaceflinger), not kernel, to read it.
+The 5.10 loader read firmware in the caller's context.
+
+1. drivers/base/firmware_loader/main.c: drop scoped_with_kernel_creds()
+   around fw_get_filesystem_firmware() so the caller's credentials are
+   used as on 5.10, and log Z8FW: fs_read name/comm/ret.
+2. fs/kernel_read_file.c and security/selinux/hooks.c: log Z8FW: stages
+   for firmware paths (open/read error and selinux_read_file defined
+   flag) so a future failure is attributed to the exact step.
+3. drivers/misc/xaga-marker-writer.c: run Z8DIAG path lookups and config
+   read under scoped_with_init_fs() (kworkers otherwise resolve on the
+   old initramfs root, which made /proc/asound/cards falsely report 0),
+   read and print /proc/asound/cards, and add Z8FW: to XAGA keys.
+4. mt6895 AFE: demote per-runtime-PM dev_info lines to dev_dbg so the
+   repeated audio-hal open/close cycles no longer fill the 57 KB ring.
+
+---
+
+diff --git a/drivers/base/firmware_loader/main.c b/drivers/base/firmware_loader/main.c
+--- a/drivers/base/firmware_loader/main.c
++++ b/drivers/base/firmware_loader/main.c
+@@ -865,41 +865,43 @@
+ 		goto out;
+ 
+ 	/*
+-	 * We are about to try to access the firmware file. Because we may have been
+-	 * called by a driver when serving an unrelated request from userland, we use
+-	 * the kernel credentials to read the file.
++	 * Keep the caller's credentials for filesystem firmware reads.
++	 * Android vendor policies label some firmware (e.g. mali_csffw.bin)
++	 * same_process_hal_file and allow only the requesting HAL domain, not
++	 * the kernel domain, to read it; the 5.10 loader also read in the
++	 * caller's context.
+ 	 */
+-	scoped_with_kernel_creds() {
+-		ret = fw_get_filesystem_firmware(device, fw->priv, "", NULL);
+-
+-		/* Only full reads can support decompression, platform, and sysfs. */
+-		if (!(opt_flags & FW_OPT_PARTIAL))
+-			nondirect = true;
++	ret = fw_get_filesystem_firmware(device, fw->priv, "", NULL);
++	pr_info_ratelimited("Z8FW: fs_read name=%s comm=%s ret=%d\n",
++			    name, current->comm, ret);
++
++	/* Only full reads can support decompression, platform, and sysfs. */
++	if (!(opt_flags & FW_OPT_PARTIAL))
++		nondirect = true;
+ 
+ #ifdef CONFIG_FW_LOADER_COMPRESS_ZSTD
+-		if (ret == -ENOENT && nondirect)
+-			ret = fw_get_filesystem_firmware(device, fw->priv, ".zst",
+-							 fw_decompress_zstd);
++	if (ret == -ENOENT && nondirect)
++		ret = fw_get_filesystem_firmware(device, fw->priv, ".zst",
++						 fw_decompress_zstd);
+ #endif
+ #ifdef CONFIG_FW_LOADER_COMPRESS_XZ
+-		if (ret == -ENOENT && nondirect)
+-			ret = fw_get_filesystem_firmware(device, fw->priv, ".xz",
+-							 fw_decompress_xz);
++	if (ret == -ENOENT && nondirect)
++		ret = fw_get_filesystem_firmware(device, fw->priv, ".xz",
++						 fw_decompress_xz);
+ #endif
+-		if (ret == -ENOENT && nondirect)
+-			ret = firmware_fallback_platform(fw->priv);
+-
+-		if (ret) {
+-			if (!(opt_flags & FW_OPT_NO_WARN))
+-				dev_warn(device,
+-					 "Direct firmware load for %s failed with error %d\n",
+-					 name, ret);
+-			if (nondirect)
+-				ret = firmware_fallback_sysfs(fw, name, device,
+-							      opt_flags, ret);
+-		} else {
+-			ret = assign_fw(fw, device);
+-		}
++	if (ret == -ENOENT && nondirect)
++		ret = firmware_fallback_platform(fw->priv);
++
++	if (ret) {
++		if (!(opt_flags & FW_OPT_NO_WARN))
++			dev_warn(device,
++				 "Direct firmware load for %s failed with error %d\n",
++				 name, ret);
++		if (nondirect)
++			ret = firmware_fallback_sysfs(fw, name, device,
++						      opt_flags, ret);
++	} else {
++		ret = assign_fw(fw, device);
+ 	}
+ 
+ out:
+
+diff --git a/fs/kernel_read_file.c b/fs/kernel_read_file.c
+--- a/fs/kernel_read_file.c
++++ b/fs/kernel_read_file.c
+@@ -2,7 +2,9 @@
+ #include <linux/fs.h>
+ #include <linux/fs_struct.h>
+ #include <linux/kernel_read_file.h>
++#include <linux/printk.h>
+ #include <linux/security.h>
++#include <linux/string.h>
+ #include <linux/vmalloc.h>
+ 
+ /**
+@@ -157,10 +159,17 @@
+ 
+ 	scoped_with_init_fs()
+ 		file = filp_open(path, O_RDONLY, 0);
+-	if (IS_ERR(file))
++	if (IS_ERR(file)) {
++		if (strstr(path, "firmware"))
++			pr_warn_ratelimited("Z8FW: open path=%s comm=%s err=%ld\n",
++					    path, current->comm, PTR_ERR(file));
+ 		return PTR_ERR(file);
++	}
+ 
+ 	ret = kernel_read_file(file, offset, buf, buf_size, file_size, id);
++	if (ret < 0 && id == READING_FIRMWARE)
++		pr_warn_ratelimited("Z8FW: read path=%s comm=%s ret=%zd\n",
++				    path, current->comm, ret);
+ 	fput(file);
+ 	return ret;
+ }
+
+diff --git a/security/selinux/hooks.c b/security/selinux/hooks.c
+--- a/security/selinux/hooks.c
++++ b/security/selinux/hooks.c
+@@ -4539,14 +4539,19 @@
+ 			 "New kernel_read_file_id introduced; update SELinux!");
+ 
+ 	switch (id) {
+-	case READING_FIRMWARE:
+-		if (!security_policy_perm_defined(SECCLASS_SYSTEM,
+-						  SYSTEM__FIRMWARE_LOAD)) {
++	case READING_FIRMWARE: {
++		bool defined = security_policy_perm_defined(SECCLASS_SYSTEM,
++							    SYSTEM__FIRMWARE_LOAD);
++
++		pr_info_ratelimited("Z8FW: selinux_read_file comm=%s defined=%d\n",
++				    current->comm, defined);
++		if (!defined) {
+ 			pr_info_once("SELinux: firmware_load not defined in policy; skipping firmware read check\n");
+ 			break;
+ 		}
+ 		rc = selinux_kernel_load_from_file(file, SYSTEM__FIRMWARE_LOAD);
+ 		break;
++	}
+ 	case READING_MODULE:
+ 	case READING_MODULE_COMPRESSED:
+ 		rc = selinux_kernel_load_from_file(file, SYSTEM__MODULE_LOAD);
+
+diff --git a/drivers/misc/xaga-marker-writer.c b/drivers/misc/xaga-marker-writer.c
+--- a/drivers/misc/xaga-marker-writer.c
++++ b/drivers/misc/xaga-marker-writer.c
+@@ -40,6 +40,7 @@
+ #include <linux/notifier.h>
+ #include <linux/printk.h>
+ #include <linux/fs.h>
++#include <linux/fs_struct.h>
+ #include <linux/namei.h>
+ #include <linux/workqueue.h>
+ #include <linux/xaga_marker.h>
+@@ -217,7 +218,7 @@
+ 		"Probed as", "not ready", "successfully loaded",
+ 		"pmic_adc_probe", "mt635x-efuse", "failed to get efuse",
+ 		"top_irq_sts", "spmi-pmic",
+-		"Z8ASoC:", "mtkaif", "firmware_load",
++		"Z8ASoC:", "mtkaif", "firmware_load", "Z8FW:",
+ 		"zygote", "surfaceflinger", "hwcomposer", "boot_completed",
+ 		"XAGA-WDT", "deferred probe", "failed with error",
+ 		"Oops", "Kernel panic", "Unable to handle", "BUG:", "UBSAN:",
+@@ -712,6 +713,7 @@
+ {
+ 	struct path path;
+ 
++	scoped_with_init_fs();
+ 	if (kern_path(p, LOOKUP_FOLLOW, &path) == 0) {
+ 		path_put(&path);
+ 		return 1;
+@@ -719,6 +721,31 @@
+ 	return 0;
+ }
+ 
++static void z8_read_head(const char *p, char *buf, size_t len)
++{
++	struct file *f;
++	loff_t pos = 0;
++	ssize_t rd;
++	size_t i;
++
++	buf[0] = '\0';
++	scoped_with_init_fs();
++	f = filp_open(p, O_RDONLY, 0);
++	if (IS_ERR(f))
++		return;
++	rd = kernel_read(f, buf, len - 1, &pos);
++	filp_close(f, NULL);
++	if (rd <= 0) {
++		buf[0] = '\0';
++		return;
++	}
++	buf[rd] = '\0';
++	for (i = 0; i < rd; i++) {
++		if (buf[i] == '\n' || buf[i] == '\r' || buf[i] == '\t')
++			buf[i] = ' ';
++	}
++}
++
+ static int z8_late_ticks = 3;
+ 
+ static void z8_late_diag_fn(struct work_struct *work);
+@@ -726,14 +753,18 @@
+ 
+ static void z8_late_diag_fn(struct work_struct *work)
+ {
+-	pr_warn("Z8DIAG: late[%d] snd_ctl=%d snd_pcm=%d asound=%d mali=%d adb=%d udc=%d\n",
++	char cards[120];
++
++	z8_read_head("/proc/asound/cards", cards, sizeof(cards));
++	pr_warn("Z8DIAG: late[%d] snd_ctl=%d snd_pcm=%d asound=%d mali=%d adb=%d udc=%d cards=[%s]\n",
+ 		z8_late_ticks,
+ 		z8_path_exists("/sys/class/sound/controlC0"),
+ 		z8_path_exists("/sys/class/sound/pcmC0D0p"),
+ 		z8_path_exists("/proc/asound/cards"),
+ 		z8_path_exists("/dev/mali0"),
+ 		z8_path_exists("/dev/usb-ffs/adb/ep0"),
+-		z8_path_exists("/sys/class/udc/11201000.usb0"));
++		z8_path_exists("/sys/class/udc/11201000.usb0"),
++		cards);
+ 	if (--z8_late_ticks > 0)
+ 		schedule_delayed_work(&z8_late_diag, msecs_to_jiffies(20000));
+ }
+@@ -745,6 +776,7 @@
+ 	loff_t pos = 0;
+ 	ssize_t rd;
+ 
++	scoped_with_init_fs();
+ 	f = filp_open("/config/usb_gadget/g1/UDC", O_RDONLY, 0);
+ 	if (!IS_ERR(f)) {
+ 		rd = kernel_read(f, udc, sizeof(udc) - 1, &pos);
+
+diff --git a/sound/soc/mediatek/mt6895/mt6895-afe-pcm.c b/sound/soc/mediatek/mt6895/mt6895-afe-pcm.c
+--- a/sound/soc/mediatek/mt6895/mt6895-afe-pcm.c
++++ b/sound/soc/mediatek/mt6895/mt6895-afe-pcm.c
+@@ -3300,7 +3300,7 @@
+ 	unsigned int value = 0;
+ 	int ret;
+ 
+-	dev_info(afe->dev, "%s()\n", __func__);
++	dev_dbg(afe->dev, "%s()\n", __func__);
+ 
+ 	if (!afe->regmap)
+ 		goto skip_regmap;
+@@ -3341,7 +3341,7 @@
+ 	struct mtk_base_afe *afe = dev_get_drvdata(dev);
+ 	int ret;
+ 
+-	dev_info(afe->dev, "%s()\n", __func__);
++	dev_dbg(afe->dev, "%s()\n", __func__);
+ 
+ 	ret = mt6895_afe_enable_clock(afe);
+ 	if (ret)
+
+diff --git a/sound/soc/mediatek/mt6895/mt6895-afe-clk.c b/sound/soc/mediatek/mt6895/mt6895-afe-clk.c
+--- a/sound/soc/mediatek/mt6895/mt6895-afe-clk.c
++++ b/sound/soc/mediatek/mt6895/mt6895-afe-clk.c
+@@ -240,7 +240,7 @@
+ 	struct arm_smccc_res res;
+ #endif
+ 
+-	dev_info(afe->dev, "%s()\n", __func__);
++	dev_dbg(afe->dev, "%s()\n", __func__);
+ 
+ 	ret = clk_prepare_enable(afe_priv->clk[CLK_MUX_AUDIO]);
+ 	if (ret) {
+@@ -305,7 +305,7 @@
+ {
+ 	struct mt6895_afe_private *afe_priv = afe->platform_priv;
+ 
+-	dev_info(afe->dev, "%s()\n", __func__);
++	dev_dbg(afe->dev, "%s()\n", __func__);
+ 
+ 	clk_disable_unprepare(afe_priv->clk[CLK_AFE]);
+ 
