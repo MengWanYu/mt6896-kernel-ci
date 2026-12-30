@@ -1,0 +1,619 @@
+Subject: [PATCH] bringup: accept Mali fw header 0.1, fix AFE clock names, add AFE/Mali stage diag
+
+R25 RAM boot (expdb sha16 c1f10847c9c7f74b, XAGR 0x7F25000, total
+477772) fixed the Mali firmware read: Z8FW: fs_read name=
+mali_csffw.bin comm=surfaceflinger ret=0 and selinux_read_file
+defined=0, no more -13.  The next Mali failure is
+  mali 13000000.mali: Firmware header version 0.1 not understood
+and Z8DIAG late reports cards=[] with the machine driver still unable
+to find the mt6895-afe component.  The AFE probe runs in the last
+device_initcall block, after XAGH/XAGK are full and before the ring
+window retained at 90 s, so its logs are lost; late diag only sees the
+result.
+
+1. mali_kbase_csf_firmware.c: accept firmware header 0.1 as a legacy
+   interface layout when the magic and major version match.  Header
+   0.1 interface records are fixed 24-byte entries without a name
+   string or virtual_exe_start (the trailing u32 is constant 0x20), so
+   parse_memory_setup_entry() takes a legacy flag, skips the name and
+   virtual_exe_start fields, uses a synthetic name and sets
+   virtual_exe_start = virtual_start.  Log full entry offset on
+   failure, log header/entries/mcu boot/caps milestones as Z8FW and
+   keep load_init stage/ret in globals for late diag.
+2. mt6895-afe-clk.c: fix the aud_clks[] table shift: CLK_DAC_PREDIS
+   must be aud_dac_predis_clk, CLK_ADC aud_adc_clk and CLK_ADDA6_ADC
+   aud_adda6_adc_clk (the old table requested aud_adc_clk twice and
+   never requested aud_dac_predis_clk).  Record missing clock count,
+   first missing clock, and syscon init stage/error for late diag.
+3. mt6895-afe-pcm.c: add a stage/ret variable updated at every probe
+   milestone (dma mask, clock init, ioremap, regmap, sram, irq, sub
+   dai, component), move the probe entry log before dma_set_mask so a
+   dma mask failure is visible, and log each failure path.
+4. xaga-marker-writer.c: include AFE stage/ret, clock missing/stage,
+   card0/component sysfs presence, Mali fw stage/ret, g1 UDC and UDC
+   state in the 45/65/85 s Z8DIAG late lines.
+
+---
+
+diff --git a/drivers/gpu/mediatek/mali-valhall/gpu/arm/midgard/csf/mali_kbase_csf_firmware.c b/drivers/gpu/mediatek/mali-valhall/gpu/arm/midgard/csf/mali_kbase_csf_firmware.c
+--- a/drivers/gpu/mediatek/mali-valhall/gpu/arm/midgard/csf/mali_kbase_csf_firmware.c
++++ b/drivers/gpu/mediatek/mali-valhall/gpu/arm/midgard/csf/mali_kbase_csf_firmware.c
+@@ -113,7 +113,17 @@
+ #define FIRMWARE_HEADER_MAGIC (0xC3F13A6Eul)
+ #define FIRMWARE_HEADER_VERSION_MAJOR (0ul)
+ #define FIRMWARE_HEADER_VERSION_MINOR (3ul)
++#define FIRMWARE_HEADER_VERSION_LEGACY_MINOR (1ul)
+ #define FIRMWARE_HEADER_LENGTH (0x14ul)
++
++/* Exposed to xaga-marker-writer late diagnostics. */
++int z8_mali_fw_stage;
++int z8_mali_fw_ret;
++void z8_mali_fw_status(int *stage, int *ret)
++{
++	*stage = z8_mali_fw_stage;
++	*ret = z8_mali_fw_ret;
++}
+ 
+ #define CSF_FIRMWARE_ENTRY_SUPPORTED_FLAGS                                                    \
+ 	(CSF_FIRMWARE_ENTRY_READ | CSF_FIRMWARE_ENTRY_WRITE | CSF_FIRMWARE_ENTRY_EXECUTE |    \
+@@ -879,7 +889,7 @@
+  */
+ static int parse_memory_setup_entry(struct kbase_device *kbdev,
+ 				    const struct kbase_csf_mcu_fw *const fw, const u32 *entry,
+-				    unsigned int size)
++				    unsigned int size, bool legacy_iface)
+ {
+ 	int ret = 0;
+ 	const u32 flags = entry[0];
+@@ -890,8 +900,9 @@
+ 	u32 num_pages;
+ 	u32 num_pages_aligned;
+ 	char *name;
+-	void *name_entry;
++	void *name_entry = NULL;
+ 	unsigned int name_len;
++	const char *legacy_name = "legacy";
+ 	struct tagged_addr *phys = NULL;
+ 	struct kbase_csf_firmware_interface *interface = NULL;
+ 	bool protected_mode = false;
+@@ -1002,22 +1013,38 @@
+ 	/* Allocate enough memory for the struct kbase_csf_firmware_interface and
+ 	 * the name of the interface.
+ 	 */
+-	name_entry = (void *)entry + INTERFACE_ENTRY_NAME_OFFSET;
+-	name_len = strnlen(name_entry, size - INTERFACE_ENTRY_NAME_OFFSET);
+-	if (size < (INTERFACE_ENTRY_NAME_OFFSET + name_len + 1 + sizeof(u32))) {
+-		dev_err(kbdev->dev, "Memory setup entry too short to contain virtual_exe_start");
+-		ret = -EINVAL;
+-		goto out;
+-	}
+-
+-	interface = kmalloc(sizeof(*interface) + name_len + 1, GFP_KERNEL);
+-	if (!interface) {
+-		ret = -ENOMEM;
+-		goto out;
+-	}
+-	name = (void *)(interface + 1);
+-	memcpy(name, name_entry, name_len);
+-	name[name_len] = 0;
++	if (legacy_iface) {
++		/* Header 0.1 interface entries are fixed-size records without a
++		 * name string or virtual_exe_start field (the trailing u32 is a
++		 * constant 0x20, not a GPU VA).
++		 */
++		name_len = strlen(legacy_name);
++		interface = kmalloc(sizeof(*interface) + name_len + 1, GFP_KERNEL);
++		if (!interface) {
++			ret = -ENOMEM;
++			goto out;
++		}
++		name = (void *)(interface + 1);
++		memcpy(name, legacy_name, name_len);
++		name[name_len] = 0;
++	} else {
++		name_entry = (void *)entry + INTERFACE_ENTRY_NAME_OFFSET;
++		name_len = strnlen(name_entry, size - INTERFACE_ENTRY_NAME_OFFSET);
++		if (size < (INTERFACE_ENTRY_NAME_OFFSET + name_len + 1 + sizeof(u32))) {
++			dev_err(kbdev->dev, "Memory setup entry too short to contain virtual_exe_start");
++			ret = -EINVAL;
++			goto out;
++		}
++
++		interface = kmalloc(sizeof(*interface) + name_len + 1, GFP_KERNEL);
++		if (!interface) {
++			ret = -ENOMEM;
++			goto out;
++		}
++		name = (void *)(interface + 1);
++		memcpy(name, name_entry, name_len);
++		name[name_len] = 0;
++	}
+ 
+ 	interface->name = name;
+ 	interface->phys = phys;
+@@ -1035,7 +1062,10 @@
+ 	/* Discover the virtual execution address field after the end of the name
+ 	 * field taking into account the NULL-termination character.
+ 	 */
+-	interface->virtual_exe_start = *((u32 *)(name_entry + name_len + 1));
++	if (legacy_iface)
++		interface->virtual_exe_start = virtual_start;
++	else
++		interface->virtual_exe_start = *((u32 *)((u8 *)name_entry + name_len + 1));
+ 
+ 	mem_flags = convert_mem_flags(kbdev, flags, &cache_mode);
+ 
+@@ -1253,7 +1283,7 @@
+  * Return: 0 if successful, negative error code on failure
+  */
+ static int load_firmware_entry(struct kbase_device *kbdev, const struct kbase_csf_mcu_fw *const fw,
+-			       u32 offset, u32 header)
++			       u32 offset, u32 header, bool legacy_iface)
+ {
+ 	const unsigned int type = entry_type(header);
+ 	unsigned int size = entry_size(header);
+@@ -1288,7 +1318,7 @@
+ 				size);
+ 			return -EINVAL;
+ 		}
+-		return parse_memory_setup_entry(kbdev, fw, entry, size);
++		return parse_memory_setup_entry(kbdev, fw, entry, size, legacy_iface);
+ 	case CSF_FIRMWARE_ENTRY_TYPE_CONFIGURATION:
+ 		/* Configuration option */
+ 		if (size < CONFIGURATION_ENTRY_NAME_OFFSET + sizeof(*entry)) {
+@@ -2901,11 +2931,17 @@
+ 	u32 entry_offset;
+ 	int ret;
+ 	const char *fw_name = default_fw_name;
++	bool legacy_iface;
++
++	if (z8_mali_fw_stage < 1)
++		z8_mali_fw_stage = 1;
+ 
+ 	lockdep_assert_held(&kbdev->fw_load_lock);
+ 
+-	if (WARN_ON((kbdev->as_free & MCU_AS_BITMASK) == 0))
++	if (WARN_ON((kbdev->as_free & MCU_AS_BITMASK) == 0)) {
++		z8_mali_fw_ret = -EINVAL;
+ 		return -EINVAL;
++	}
+ 	kbdev->as_free &= ~MCU_AS_BITMASK;
+ 
+ 	ret = kbase_mmu_init(kbdev, &kbdev->csf.mcu_mmu, NULL, BASE_MEM_GROUP_DEFAULT);
+@@ -2972,6 +3008,8 @@
+ 	/* If error in loading or saving the image, branches to error out */
+ 	if (ret)
+ 		goto err_out;
++	if (z8_mali_fw_stage < 2)
++		z8_mali_fw_stage = 2;
+ 
+ 	if (mcu_fw->size < FIRMWARE_HEADER_LENGTH) {
+ 		dev_err(kbdev->dev, "Firmware too small\n");
+@@ -2988,8 +3026,10 @@
+ 	version_minor = mcu_fw->data[4];
+ 	version_major = mcu_fw->data[5];
+ 
++	legacy_iface = (version_major == FIRMWARE_HEADER_VERSION_MAJOR &&
++			version_minor == FIRMWARE_HEADER_VERSION_LEGACY_MINOR);
+ 	if (version_major != FIRMWARE_HEADER_VERSION_MAJOR ||
+-	    version_minor != FIRMWARE_HEADER_VERSION_MINOR) {
++	    (version_minor != FIRMWARE_HEADER_VERSION_MINOR && !legacy_iface)) {
+ 		dev_err(kbdev->dev, "Firmware header version %d.%d not understood\n", version_major,
+ 			version_minor);
+ 		ret = -EINVAL;
+@@ -2999,6 +3039,10 @@
+ 	memcpy(&version_hash, &mcu_fw->data[8], sizeof(version_hash));
+ 
+ 	dev_notice(kbdev->dev, "Loading Mali firmware 0x%x", version_hash);
++	dev_info(kbdev->dev, "Z8FW: mali header %u.%u accepted legacy=%d size=%zu hash=0x%x\n",
++		 version_major, version_minor, legacy_iface, mcu_fw->size, version_hash);
++	if (z8_mali_fw_stage < 3)
++		z8_mali_fw_stage = 3;
+ 
+ 	memcpy(&entry_end_offset, &mcu_fw->data[0x10], sizeof(entry_end_offset));
+ 
+@@ -3017,9 +3061,10 @@
+ 
+ 		size = entry_size(header);
+ 
+-		ret = load_firmware_entry(kbdev, mcu_fw, entry_offset, header);
++		ret = load_firmware_entry(kbdev, mcu_fw, entry_offset, header, legacy_iface);
+ 		if (ret != 0) {
+-			dev_err(kbdev->dev, "Failed to load firmware image\n");
++			dev_err(kbdev->dev, "Failed to load firmware image (entry_off=0x%x)\n",
++				entry_offset);
+ 			goto err_out;
+ 		}
+ 		entry_offset += size;
+@@ -3037,6 +3082,10 @@
+ 			goto err_out;
+ 		}
+ 	}
++	dev_info(kbdev->dev, "Z8FW: entries parsed end=0x%x shared=0x%x\n", entry_end_offset,
++		 kbdev->csf.shared_interface->virtual);
++	if (z8_mali_fw_stage < 4)
++		z8_mali_fw_stage = 4;
+ 
+ 	ret = kbase_csf_firmware_trace_buffers_init(kbdev);
+ 	if (ret != 0) {
+@@ -3051,6 +3100,8 @@
+ 		dev_err(kbdev->dev, "Failed to initialize firmware workarounds");
+ 		goto err_out;
+ 	}
++	if (z8_mali_fw_stage < 5)
++		z8_mali_fw_stage = 5;
+ 
+ 	/* Make sure L2 cache is powered up */
+ 	kbase_pm_wait_for_l2_powered(kbdev);
+@@ -3063,10 +3114,17 @@
+ 		goto err_out;
+ 
+ 	boot_csf_firmware(kbdev);
++	dev_info(kbdev->dev, "Z8FW: mcu boot done irecv=%d\n", kbdev->csf.interrupt_received);
++	if (z8_mali_fw_stage < 6)
++		z8_mali_fw_stage = 6;
+ 
+ 	ret = parse_capabilities(kbdev);
+ 	if (ret != 0)
+ 		goto err_out;
++	dev_info(kbdev->dev, "Z8FW: caps ok ver=0x%x groups=%u\n",
++		 kbdev->csf.global_iface.version, kbdev->csf.global_iface.group_num);
++	if (z8_mali_fw_stage < 7)
++		z8_mali_fw_stage = 7;
+ 
+ 	iterator_trace_init(kbdev);
+ 
+@@ -3108,11 +3166,16 @@
+ 		kbase_csf_firmware_core_dump_init(kbdev);
+ 
+ 	/* Firmware loaded successfully, ret = 0 */
++	z8_mali_fw_stage = 8;
++	z8_mali_fw_ret = 0;
++	dev_info(kbdev->dev, "Z8FW: mali firmware init complete\n");
+ 	KBASE_KTRACE_ADD(kbdev, CSF_FIRMWARE_BOOT, NULL,
+ 			 (((u64)version_hash) << 32) | (((u64)version_major) << 8) | version_minor);
+ 	return 0;
+ 
+ err_out:
++	z8_mali_fw_ret = ret;
++	dev_err(kbdev->dev, "Z8FW: load_init failed stage=%d ret=%d\n", z8_mali_fw_stage, ret);
+ 	kbase_csf_firmware_unload_term(kbdev);
+ 	return ret;
+ }
+
+diff --git a/drivers/misc/xaga-marker-writer.c b/drivers/misc/xaga-marker-writer.c
+--- a/drivers/misc/xaga-marker-writer.c
++++ b/drivers/misc/xaga-marker-writer.c
+@@ -708,6 +708,13 @@
+ 
+ extern void z8_dump_unbound_components(void);
+ extern void z8_dump_deferred_probes(void);
++extern void z8_afe_status(int *stage, int *ret);
++extern int z8_afe_clk_missing;
++extern int z8_afe_clk_miss_idx;
++extern const char *z8_afe_clk_miss_name;
++extern int z8_afe_clk_stage;
++extern int z8_afe_clk_ret;
++extern void z8_mali_fw_status(int *stage, int *ret);
+ 
+ static int z8_path_exists(const char *p)
+ {
+@@ -754,17 +761,40 @@
+ static void z8_late_diag_fn(struct work_struct *work)
+ {
+ 	char cards[120];
++	char udc[40];
++	char udc_state[40];
++	int afe_stage = -1, afe_ret = 0;
++	int mali_stage = -1, mali_ret = 0;
+ 
+ 	z8_read_head("/proc/asound/cards", cards, sizeof(cards));
+-	pr_warn("Z8DIAG: late[%d] snd_ctl=%d snd_pcm=%d asound=%d mali=%d adb=%d udc=%d cards=[%s]\n",
++	z8_read_head("/config/usb_gadget/g1/UDC", udc, sizeof(udc));
++	z8_read_head("/sys/class/udc/11201000.usb0/state", udc_state,
++		     sizeof(udc_state));
++	z8_afe_status(&afe_stage, &afe_ret);
++	z8_mali_fw_status(&mali_stage, &mali_ret);
++	pr_warn("Z8DIAG: late[%d] snd_ctl=%d snd_pcm=%d card0=%d asound=%d mali=%d adb=%d udc=%d cards=[%s]\n",
+ 		z8_late_ticks,
+ 		z8_path_exists("/sys/class/sound/controlC0"),
+ 		z8_path_exists("/sys/class/sound/pcmC0D0p"),
++		z8_path_exists("/sys/class/sound/card0"),
+ 		z8_path_exists("/proc/asound/cards"),
+ 		z8_path_exists("/dev/mali0"),
+ 		z8_path_exists("/dev/usb-ffs/adb/ep0"),
+ 		z8_path_exists("/sys/class/udc/11201000.usb0"),
+ 		cards);
++	pr_warn("Z8DIAG: late[%d] afe stage=%d ret=%d clkst=%d clkret=%d miss=%d/%d/%s drv=%d bound=%d dev=%d mali=%d/%d\n",
++		z8_late_ticks,
++		afe_stage, afe_ret, z8_afe_clk_stage, z8_afe_clk_ret,
++		z8_afe_clk_missing, z8_afe_clk_miss_idx, z8_afe_clk_miss_name,
++		z8_path_exists("/sys/bus/platform/drivers/mt6895-audio"),
++		z8_path_exists("/sys/bus/platform/drivers/mt6895-audio/1e100000.mt6895-afe-pcm"),
++		z8_path_exists("/sys/bus/platform/devices/1e100000.mt6895-afe-pcm"),
++		mali_stage, mali_ret);
++	pr_warn("Z8DIAG: late[%d] usb g1=%d f1=%d UDC=[%s] state=[%s]\n",
++		z8_late_ticks,
++		z8_path_exists("/config/usb_gadget/g1/UDC"),
++		z8_path_exists("/config/usb_gadget/g1/configs/b.1/f1"),
++		udc, udc_state);
+ 	if (--z8_late_ticks > 0)
+ 		schedule_delayed_work(&z8_late_diag, msecs_to_jiffies(20000));
+ }
+
+diff --git a/sound/soc/mediatek/mt6895/mt6895-afe-pcm.c b/sound/soc/mediatek/mt6895/mt6895-afe-pcm.c
+--- a/sound/soc/mediatek/mt6895/mt6895-afe-pcm.c
++++ b/sound/soc/mediatek/mt6895/mt6895-afe-pcm.c
+@@ -6967,6 +6967,15 @@
+ 	mt6895_dai_memif_register,
+ };
+ 
++/* Exposed to xaga-marker-writer late diagnostics. */
++int z8_afe_stage;
++int z8_afe_probe_ret;
++void z8_afe_status(int *stage, int *ret)
++{
++	*stage = z8_afe_stage;
++	*ret = z8_afe_probe_ret;
++}
++
+ static int mt6895_afe_pcm_dev_probe(struct platform_device *pdev)
+ {
+ 	int ret, i;
+@@ -6982,27 +6991,42 @@
+ #endif
+ 
+ 	pr_info("+%s()\n", __func__);
++	z8_afe_stage = 1;
++	z8_afe_probe_ret = 0;
++	dev_info(&pdev->dev, "Z8ASoC: afe probe entry\n");
+ 
+ 	ret = dma_set_mask_and_coherent(&pdev->dev, DMA_BIT_MASK(34));
+-	if (ret)
++	if (ret) {
++		z8_afe_probe_ret = ret;
++		z8_afe_stage = 2;
++		dev_info(&pdev->dev, "Z8ASoC: afe dma mask err=%d\n", ret);
+ 		return ret;
++	}
++	z8_afe_stage = 3;
+ 
+ 	afe = devm_kzalloc(&pdev->dev, sizeof(*afe), GFP_KERNEL);
+-	if (!afe)
++	if (!afe) {
++		z8_afe_probe_ret = -ENOMEM;
++		z8_afe_stage = 4;
+ 		return -ENOMEM;
++	}
+ 
+ 	platform_set_drvdata(pdev, afe);
+ 	mt6895_set_local_afe(afe);
+ 
+ 	afe->platform_priv = devm_kzalloc(&pdev->dev, sizeof(*afe_priv),
+ 					  GFP_KERNEL);
+-	if (!afe->platform_priv)
++	if (!afe->platform_priv) {
++		z8_afe_probe_ret = -ENOMEM;
++		z8_afe_stage = 4;
+ 		return -ENOMEM;
++	}
+ 
+ 	afe_priv = afe->platform_priv;
+ 
+ 	afe->dev = &pdev->dev;
+ 	dev = afe->dev;
++	z8_afe_stage = 4;
+ 
+ 	dev_info(dev, "Z8ASoC: afe probe enter node=%s\n",
+ 		 dev->of_node ? dev->of_node->full_name : "none");
+@@ -7010,10 +7034,13 @@
+ 	/* init audio related clock */
+ 	ret = mt6895_init_clock(afe);
+ 	if (ret) {
++		z8_afe_probe_ret = ret;
++		z8_afe_stage = 5;
+ 		dev_err(dev, "init clock error: %d\n", ret);
+ 		dev_info(dev, "Z8ASoC: afe init clock ret=%d\n", ret);
+ 		return ret;
+ 	}
++	z8_afe_stage = 6;
+ 	dev_info(dev, "Z8ASoC: afe clocks ok\n");
+ 
+ 	pm_runtime_enable(&pdev->dev);
+@@ -7032,6 +7059,8 @@
+ 
+ 	afe->base_addr = devm_ioremap_resource(&pdev->dev, res);
+ 	if (IS_ERR(afe->base_addr)) {
++		z8_afe_probe_ret = (int)PTR_ERR(afe->base_addr);
++		z8_afe_stage = 7;
+ 		dev_info(dev, "Z8ASoC: afe ioremap err=%ld\n",
+ 			 PTR_ERR(afe->base_addr));
+ 		return PTR_ERR(afe->base_addr);
+@@ -7043,12 +7072,15 @@
+ 	afe->regmap = devm_regmap_init_mmio(&pdev->dev, afe->base_addr,
+ 					    &mt6895_afe_regmap_config);
+ 	if (IS_ERR(afe->regmap)) {
++		z8_afe_probe_ret = (int)PTR_ERR(afe->regmap);
++		z8_afe_stage = 8;
+ 		dev_info(dev, "Z8ASoC: afe regmap err=%ld\n",
+ 			 PTR_ERR(afe->regmap));
+ 		return PTR_ERR(afe->regmap);
+ 	}
+ 
+ 	pm_runtime_put_sync(&pdev->dev);
++	z8_afe_stage = 9;
+ 	dev_info(dev, "Z8ASoC: afe regmap ok\n");
+ 
+ 	regcache_cache_only(afe->regmap, true);
+@@ -7059,18 +7091,25 @@
+ 	ret = mt6895_afe_gpio_init(afe);
+ 	if (ret)
+ 		dev_err(dev, "init gpio error\n");
++	z8_afe_stage = 10;
+ 
+ 	/* init sram */
+ 	afe->sram = devm_kzalloc(&pdev->dev, sizeof(struct mtk_audio_sram),
+ 				 GFP_KERNEL);
+-	if (!afe->sram)
++	if (!afe->sram) {
++		z8_afe_probe_ret = -ENOMEM;
++		z8_afe_stage = 11;
+ 		return -ENOMEM;
++	}
+ 
+ 	ret = mtk_audio_sram_init(dev, afe->sram, &mt6895_sram_ops);
+ 	if (ret) {
++		z8_afe_probe_ret = ret;
++		z8_afe_stage = 11;
+ 		dev_info(dev, "Z8ASoC: afe sram init ret=%d\n", ret);
+ 		return ret;
+ 	}
++	z8_afe_stage = 12;
+ 
+ 	/* init memif */
+ 	afe->is_memif_bit_banding = 1;
+@@ -7106,6 +7145,8 @@
+ 	/* request irq */
+ 	irq_id = platform_get_irq(pdev, 0);
+ 	if (irq_id <= 0) {
++		z8_afe_probe_ret = irq_id < 0 ? irq_id : -ENXIO;
++		z8_afe_stage = 13;
+ 		dev_err(dev, "%pOFn no irq found\n", dev->of_node);
+ 		return irq_id < 0 ? irq_id : -ENXIO;
+ 	}
+@@ -7113,9 +7154,12 @@
+ 			       IRQF_TRIGGER_NONE,
+ 			       "Afe_ISR_Handle", (void *)afe);
+ 	if (ret) {
++		z8_afe_probe_ret = ret;
++		z8_afe_stage = 13;
+ 		dev_err(dev, "could not request_irq for Afe_ISR_Handle\n");
+ 		return ret;
+ 	}
++	z8_afe_stage = 14;
+ 	ret = enable_irq_wake(irq_id);
+ 	if (ret < 0)
+ 		dev_err(dev, "enable_irq_wake %d err: %d\n", irq_id, ret);
+@@ -7133,6 +7177,8 @@
+ 	for (i = 0; i < ARRAY_SIZE(dai_register_cbs); i++) {
+ 		ret = dai_register_cbs[i](afe);
+ 		if (ret) {
++			z8_afe_probe_ret = ret;
++			z8_afe_stage = 15;
+ 			dev_warn(afe->dev, "dai register i %d fail, ret %d\n",
+ 				 i, ret);
+ 			goto err_pm_disable;
+@@ -7142,6 +7188,8 @@
+ 	/* init dai_driver and component_driver */
+ 	ret = mtk_afe_combine_sub_dai(afe);
+ 	if (ret) {
++		z8_afe_probe_ret = ret;
++		z8_afe_stage = 16;
+ 		dev_warn(afe->dev, "mtk_afe_combine_sub_dai fail, ret %d\n",
+ 			 ret);
+ 		goto err_pm_disable;
+@@ -7177,10 +7225,13 @@
+ 					      afe->dai_drivers,
+ 					      afe->num_dai_drivers);
+ 	if (ret) {
++		z8_afe_probe_ret = ret;
++		z8_afe_stage = 17;
+ 		dev_warn(dev, "afe component err: %d\n", ret);
+ 		dev_info(dev, "Z8ASoC: afe component err=%d\n", ret);
+ 		goto err_pm_disable;
+ 	}
++	z8_afe_stage = 18;
+ 	dev_info(dev, "Z8ASoC: afe component registered\n");
+ 
+ #if IS_ENABLED(CONFIG_SND_SOC_MTK_AUDIO_DSP)
+
+diff --git a/sound/soc/mediatek/mt6895/mt6895-afe-clk.c b/sound/soc/mediatek/mt6895/mt6895-afe-clk.c
+--- a/sound/soc/mediatek/mt6895/mt6895-afe-clk.c
++++ b/sound/soc/mediatek/mt6895/mt6895-afe-clk.c
+@@ -34,12 +34,19 @@
+ #else
+ static DEFINE_MUTEX(mutex_request_dram);
+ 
++/* Exposed to xaga-marker-writer late diagnostics. */
++int z8_afe_clk_missing;
++int z8_afe_clk_miss_idx = -1;
++const char *z8_afe_clk_miss_name = "none";
++int z8_afe_clk_stage;
++int z8_afe_clk_ret;
++
+ static const char *aud_clks[CLK_NUM] = {
+ 	[CLK_AFE] = "aud_afe_clk",
+ 	[CLK_DAC] = "aud_dac_clk",
+-	[CLK_DAC_PREDIS] = "aud_adc_clk",
+-	[CLK_ADC] = "aud_adda6_adc_clk",
+-	[CLK_ADDA6_ADC] = "aud_apll24m_clk",
++	[CLK_DAC_PREDIS] = "aud_dac_predis_clk",
++	[CLK_ADC] = "aud_adc_clk",
++	[CLK_ADDA6_ADC] = "aud_adda6_adc_clk",
+ 	[CLK_APLL22M] = "aud_apll22m_clk",
+ 	[CLK_APLL24M] = "aud_apll24m_clk",
+ 	[CLK_APLL1_TUNER] = "aud_apll1_tuner_clk",
+@@ -722,14 +729,23 @@
+ 	struct mt6895_afe_private *afe_priv = afe->platform_priv;
+ 	int i = 0;
+ 
++	z8_afe_clk_stage = 1;
++	z8_afe_clk_ret = 0;
+ 	afe_priv->clk = devm_kcalloc(afe->dev, CLK_NUM, sizeof(*afe_priv->clk),
+ 				     GFP_KERNEL);
+-	if (!afe_priv->clk)
++	if (!afe_priv->clk) {
++		z8_afe_clk_ret = -ENOMEM;
+ 		return -ENOMEM;
++	}
+ 
+ 	for (i = 0; i < CLK_NUM; i++) {
+ 		afe_priv->clk[i] = devm_clk_get(afe->dev, aud_clks[i]);
+ 		if (IS_ERR(afe_priv->clk[i])) {
++			if (z8_afe_clk_missing == 0) {
++				z8_afe_clk_miss_idx = i;
++				z8_afe_clk_miss_name = aud_clks[i];
++			}
++			z8_afe_clk_missing++;
+ 			dev_warn(afe->dev, "%s devm_clk_get %s fail, ret %ld\n",
+ 				 __func__,
+ 				 aud_clks[i], PTR_ERR(afe_priv->clk[i]));
+@@ -738,31 +754,38 @@
+ 		}
+ 	}
+ 
++	z8_afe_clk_stage = 2;
+ 	afe_priv->apmixed = syscon_regmap_lookup_by_phandle(afe->dev->of_node,
+ 			    "apmixedsys");
+ 	if (IS_ERR(afe_priv->apmixed)) {
++		z8_afe_clk_ret = (int)PTR_ERR(afe_priv->apmixed);
+ 		dev_err(afe->dev, "%s() Cannot find apmixedsys: %ld\n",
+ 			__func__, PTR_ERR(afe_priv->apmixed));
+ 		return PTR_ERR(afe_priv->apmixed);
+ 	}
+ 
++	z8_afe_clk_stage = 3;
+ 	afe_priv->topckgen = syscon_regmap_lookup_by_phandle(afe->dev->of_node,
+ 			     "topckgen");
+ 	if (IS_ERR(afe_priv->topckgen)) {
++		z8_afe_clk_ret = (int)PTR_ERR(afe_priv->topckgen);
+ 		dev_err(afe->dev, "%s() Cannot find topckgen controller: %ld\n",
+ 			__func__, PTR_ERR(afe_priv->topckgen));
+ 		return PTR_ERR(afe_priv->topckgen);
+ 	}
+ 
++	z8_afe_clk_stage = 4;
+ 	afe_priv->infracfg = syscon_regmap_lookup_by_phandle(
+ 				     afe->dev->of_node,
+ 				     "infracfg");
+ 	if (IS_ERR(afe_priv->infracfg)) {
++		z8_afe_clk_ret = (int)PTR_ERR(afe_priv->infracfg);
+ 		dev_err(afe->dev, "%s() Cannot find infracfg: %ld\n",
+ 			__func__, PTR_ERR(afe_priv->infracfg));
+ 		return PTR_ERR(afe_priv->infracfg);
+ 	}
+ 
++	z8_afe_clk_stage = 5;
+ 	return 0;
+ }
+ #endif
