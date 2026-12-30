@@ -1,0 +1,36 @@
+diff --git a/fs/f2fs/super.c b/fs/f2fs/super.c
+index 1071059..de8ffdb 100644
+--- a/fs/f2fs/super.c
++++ b/fs/f2fs/super.c
+@@ -213,6 +213,7 @@ enum {
+ 	Opt_fsync,
+ 	Opt_test_dummy_encryption,
+ 	Opt_inlinecrypt,
++	Opt_whint_mode,
+ 	Opt_checkpoint_disable,
+ 	Opt_checkpoint_disable_cap,
+ 	Opt_checkpoint_disable_cap_perc,
+@@ -351,6 +352,7 @@ static const struct fs_parameter_spec f2fs_param_specs[] = {
+ 	fsparam_string("test_dummy_encryption", Opt_test_dummy_encryption),
+ 	fsparam_flag("test_dummy_encryption", Opt_test_dummy_encryption),
+ 	fsparam_flag("inlinecrypt", Opt_inlinecrypt),
++	fsparam_string("whint_mode", Opt_whint_mode),
+ 	fsparam_string("checkpoint", Opt_checkpoint),
+ 	fsparam_flag_no("checkpoint_merge", Opt_checkpoint_merge),
+ 	fsparam_string("compress_algorithm", Opt_compress_algorithm),
+@@ -1058,6 +1060,15 @@ static int f2fs_parse_param(struct fs_context *fc, struct fs_parameter *param)
+ 		f2fs_info(NULL, "inline encryption not supported");
+ #endif
+ 		break;
++	case Opt_whint_mode:
++		/*
++		 * Android vendor option (vivo/MTK fstab passes
++		 * whint_mode=fs-based).  The new mount API fails the
++		 * whole mount with -EINVAL on an unknown option, so it
++		 * must be accepted here even though this tree has no
++		 * write-hint support.
++		 */
++		break;
+ 	case Opt_checkpoint:
+ 		/*
+ 		 * Initialize args struct so we know whether arg was
