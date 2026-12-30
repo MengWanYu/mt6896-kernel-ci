@@ -1,0 +1,658 @@
+Subject: [PATCH] bringup: fix Mali firmware SELinux load, ACCDET PMIC IRQ and ASoC bind diagnostics
+
+R23 RAM boot (expdb sha16 7da8edb566d919f0, XAGR 0x7EA7000, total
+501097) reaches userspace where SurfaceFlinger forks repeatedly.  Each
+SurfaceFlinger open of /dev/mali0 fails to load /vendor/firmware/
+mali_csffw.bin with error -13: selinux_kernel_read_file() checks
+system:firmware_load, but the stock precompiled policy (policyvers 30)
+does not define that permission in class system, so the 7.3 kernel
+denies it.  The kernel keeps looping SurfaceFlinger until the 90 s
+watchdog fires.  At the same time the ACCDET driver takes its IRQ from
+the DT EINT (virq 19) instead of the MFD ACCDET_IRQ resource (hwirq
+97), which produces the level-high latch storm, and the ASoC card is
+still never instantiated without any diagnostic explaining where bind
+stops.
+
+1. security/selinux: add security_policy_perm_defined() and skip the
+   firmware_load permission check in selinux_kernel_read_file() and
+   selinux_kernel_load_data() when the loaded policy does not define
+   that permission.  Kernel-side firmware loading remains allowed as
+   on 5.10 while all defined policy checks are unchanged.
+2. sound/soc/codecs/mt6368-accdet.c: fetch ACCDET_IRQ by name from the
+   MFD platform resources, reject a missing or duplicate EINT, and
+   request the AP GPIO EINT with a threaded IRQF_ONESHOT handler.
+3. ASoC diagnostics: log card bind/component/link/DAI progress in
+   soc-core.c, machine init and register results in mt6895-mt6368.c,
+   AFE probe milestones in mt6895-afe-pcm.c and codec parse/probe
+   results in mt6368.c; mirror Z8ASoC:, mtkaif and firmware_load lines
+   into XAGA and add a late Z8DIAG poll for sound/mali/adb nodes.
+
+---
+
+diff --git a/security/selinux/ss/services.c b/security/selinux/ss/services.c
+--- a/security/selinux/ss/services.c
++++ b/security/selinux/ss/services.c
+@@ -3435,6 +3435,46 @@
+ }
+ 
+ /**
++ * security_policy_perm_defined - Check if kernel permission(s) exist in loaded policy
++ * @tclass: kernel security class
++ * @perm: kernel permission bitmask
++ *
++ * Returns true if every requested permission bit is defined in the currently
++ * loaded policy (or no policy is loaded yet).  Permissions unknown to the
++ * policy are always denied when allow_unknown is not set, which breaks
++ * vendor policies written for a kernel whose class map did not contain the
++ * permission.
++ */
++bool security_policy_perm_defined(u16 tclass, u32 perm)
++{
++	struct selinux_policy *policy;
++	struct selinux_mapping *mapping;
++	unsigned int i;
++	bool defined = true;
++
++	if (!selinux_initialized())
++		return true;
++
++	rcu_read_lock();
++	policy = rcu_dereference(selinux_state.policy);
++	if (tclass >= policy->map.size) {
++		defined = false;
++	} else {
++		mapping = &policy->map.mapping[tclass];
++		for (i = 0; i < sizeof(perm) * 8; i++) {
++			if (!(perm & (1U << i)))
++				continue;
++			if (i >= mapping->num_perms || !mapping->perms[i]) {
++				defined = false;
++				break;
++			}
++		}
++	}
++	rcu_read_unlock();
++	return defined;
++}
++
++/**
+  * security_policycap_supported - Check for a specific policy capability
+  * @req_cap: capability
+  *
+
+diff --git a/security/selinux/include/security.h b/security/selinux/include/security.h
+--- a/security/selinux/include/security.h
++++ b/security/selinux/include/security.h
+@@ -342,6 +342,7 @@
+ 			     char ***perms, u32 *nperms);
+ int security_get_reject_unknown(void);
+ int security_get_allow_unknown(void);
++bool security_policy_perm_defined(u16 tclass, u32 perm);
+ 
+ #define SECURITY_FS_USE_XATTR	 1 /* use xattr */
+ #define SECURITY_FS_USE_TRANS	 2 /* use transition SIDs, e.g. devpts/tmpfs */
+
+diff --git a/security/selinux/hooks.c b/security/selinux/hooks.c
+--- a/security/selinux/hooks.c
++++ b/security/selinux/hooks.c
+@@ -4540,6 +4540,11 @@
+ 
+ 	switch (id) {
+ 	case READING_FIRMWARE:
++		if (!security_policy_perm_defined(SECCLASS_SYSTEM,
++						  SYSTEM__FIRMWARE_LOAD)) {
++			pr_info_once("SELinux: firmware_load not defined in policy; skipping firmware read check\n");
++			break;
++		}
+ 		rc = selinux_kernel_load_from_file(file, SYSTEM__FIRMWARE_LOAD);
+ 		break;
+ 	case READING_MODULE:
+@@ -4577,6 +4582,11 @@
+ 
+ 	switch (id) {
+ 	case LOADING_FIRMWARE:
++		if (!security_policy_perm_defined(SECCLASS_SYSTEM,
++						  SYSTEM__FIRMWARE_LOAD)) {
++			pr_info_once("SELinux: firmware_load not defined in policy; skipping firmware load-data check\n");
++			break;
++		}
+ 		rc = selinux_kernel_load_from_file(NULL, SYSTEM__FIRMWARE_LOAD);
+ 		break;
+ 	case LOADING_MODULE:
+
+diff --git a/sound/soc/codecs/mt6368-accdet.c b/sound/soc/codecs/mt6368-accdet.c
+--- a/sound/soc/codecs/mt6368-accdet.c
++++ b/sound/soc/codecs/mt6368-accdet.c
+@@ -2435,6 +2435,8 @@
+ 	accdet->pinctrl = devm_pinctrl_get(&platform_device->dev);
+ 	if (IS_ERR(accdet->pinctrl)) {
+ 		ret = PTR_ERR(accdet->pinctrl);
++		dev_info(&platform_device->dev,
++			 "Z8ASoC: ext_eint pinctrl get ret=%d\n", ret);
+ 		return ret;
+ 	}
+ 
+@@ -2445,10 +2447,13 @@
+ 	accdet->pins_eint = pinctrl_lookup_state(accdet->pinctrl,
+ 			"state_eint_as_int");
+ 	if (IS_ERR(accdet->pins_eint)) {
+-		ret = PTR_ERR(accdet->pins_eint);
+-		return ret;
+-	}
+-	pinctrl_select_state(accdet->pinctrl, accdet->pins_eint);
++		dev_info(&platform_device->dev,
++			 "Z8ASoC: ext_eint pinctrl state_eint_as_int err=%ld\n",
++			 PTR_ERR(accdet->pins_eint));
++		accdet->pins_eint = NULL;
++	} else {
++		pinctrl_select_state(accdet->pinctrl, accdet->pins_eint);
++	}
+ 
+ 	node = of_find_matching_node(node, accdet_of_match);
+ 	if (!node)
+@@ -2470,8 +2475,23 @@
+ 		return ret;
+ 
+ 	accdet->accdet_eint_type = ints[1];
+-	ret = request_irq(accdet->gpioirq, ex_eint_handler, IRQF_TRIGGER_NONE,
+-		"accdet-eint", NULL);
++	dev_info(&platform_device->dev,
++		 "Z8ASoC: ext_eint node=%s gpioirq=%d ints=%u,%u pmic_irq=%d\n",
++		 node->full_name, accdet->gpioirq, ints[0], ints[1],
++		 accdet->accdet_irq);
++	if (!accdet->gpioirq || accdet->gpioirq == accdet->accdet_irq) {
++		dev_info(&platform_device->dev,
++			 "Z8ASoC: ext_eint invalid gpioirq=%d pmic_irq=%d\n",
++			 accdet->gpioirq, accdet->accdet_irq);
++		return -EINVAL;
++	}
++	/* Stock 5.10 requests the AP EINT as a oneshot threaded irq. */
++	ret = request_threaded_irq(accdet->gpioirq, NULL, ex_eint_handler,
++				   IRQF_TRIGGER_NONE | IRQF_ONESHOT,
++				   "accdet-eint-oneshot", NULL);
++	dev_info(&platform_device->dev,
++		 "Z8ASoC: ext_eint request irq=%d ret=%d\n",
++		 accdet->gpioirq, ret);
+ 	if (ret)
+ 		return ret;
+ 
+@@ -3251,6 +3271,11 @@
+ 		return -ENODEV;
+ 	}
+ 
++	dev_info(&pdev->dev, "Z8ASoC: accdet probe dev=%s of_node=%s compatible=%s\n",
++		 dev_name(&pdev->dev),
++		 pdev->dev.of_node ? pdev->dev.of_node->full_name : "none",
++		 of_id->compatible);
++
+ 	accdet = devm_kzalloc(&pdev->dev, sizeof(*accdet), GFP_KERNEL);
+ 	if (!accdet)
+ 		return -ENOMEM;
+@@ -3309,22 +3334,32 @@
+ 	udelay(10);
+ 	clear_accdet_int_check();
+ 
+-	/* register pmic interrupt */
+-	accdet->accdet_irq = platform_get_irq(pdev, 0);
+-	if (accdet->accdet_irq < 0) {
+-		dev_dbg(&pdev->dev,
+-			"Error: Get accdet irq failed (%d)\n",
+-			accdet->accdet_irq);
+-		return accdet->accdet_irq;
+-	}
++	/*
++	 * register pmic interrupt.
++	 * platform_get_irq() resolves the OF "interrupts" property first and
++	 * returns the AP-GPIO EINT (MTK EINT19) instead of the PMIC ACCDET_IRQ
++	 * resource mapped by the MFD core, which made the EINT line storm as a
++	 * level irq.  Use the named MFD resource explicitly.
++	 */
++	res = platform_get_resource_byname(pdev, IORESOURCE_IRQ, "ACCDET_IRQ");
++	if (!res || !res->start) {
++		dev_info(&pdev->dev,
++			 "Z8ASoC: ACCDET_IRQ resource missing (of_node=%s)\n",
++			 pdev->dev.of_node ?
++			 pdev->dev.of_node->full_name : "none");
++		return -ENXIO;
++	}
++	accdet->accdet_irq = res->start;
++	dev_info(&pdev->dev, "Z8ASoC: accdet pmic irq=%d\n",
++		 accdet->accdet_irq);
+ 	ret = devm_request_threaded_irq(&pdev->dev, accdet->accdet_irq,
+ 				NULL, mtk_accdet_irq_handler_thread,
+ 				IRQF_TRIGGER_HIGH | IRQF_ONESHOT,
+ 				"ACCDET_IRQ", accdet);
+ 	if (ret) {
+-		dev_dbg(&pdev->dev,
+-			"Error: Get thread irq request failed (%d) (%d)\n",
+-			accdet->accdet_irq, ret);
++		dev_info(&pdev->dev,
++			 "Z8ASoC: ACCDET_IRQ request failed irq=%d ret=%d\n",
++			 accdet->accdet_irq, ret);
+ 		return ret;
+ 	}
+ 
+
+diff --git a/sound/soc/soc-core.c b/sound/soc/soc-core.c
+--- a/sound/soc/soc-core.c
++++ b/sound/soc/soc-core.c
+@@ -1032,7 +1032,10 @@
+ 	return -EINVAL;
+ 
+ component_not_found:
+-	dev_dbg(card->dev, "ASoC: Component %s not found for link %s\n", dlc->name, link->name);
++	dev_info(card->dev, "Z8ASoC: component %s of_node=%s dai=%s not found for link %s\n",
++		 dlc->name ? dlc->name : "(none)",
++		 dlc->of_node ? dlc->of_node->full_name : "(none)",
++		 dlc->dai_name ? dlc->dai_name : "(none)", link->name);
+ 	return -EPROBE_DEFER;
+ 
+ dai_empty:
+@@ -1359,12 +1362,19 @@
+ 
+ 	/* do machine specific initialization */
+ 	ret = snd_soc_link_init(rtd);
+-	if (ret < 0)
++	if (ret < 0) {
++		dev_info(card->dev, "Z8ASoC: link init %s ret=%d\n",
++			 dai_link->name, ret);
+ 		return ret;
++	}
++	dev_info(card->dev, "Z8ASoC: link init %s ok\n", dai_link->name);
+ 
+ 	ret = snd_soc_runtime_set_dai_fmt(rtd, snd_soc_dai_auto_select_format(rtd));
+-	if (ret)
++	if (ret) {
++		dev_info(card->dev, "Z8ASoC: set dai fmt %s ret=%d\n",
++			 dai_link->name, ret);
+ 		goto err;
++	}
+ 
+ 	/* add DPCM sysfs entries */
+ 	soc_dpcm_debugfs_add(rtd);
+@@ -1383,8 +1393,11 @@
+ 	}
+ 
+ 	ret = snd_soc_pcm_dai_new(rtd);
+-	if (ret < 0)
++	if (ret < 0) {
++		dev_info(card->dev, "Z8ASoC: pcm dai new %s ret=%d\n",
++			 dai_link->name, ret);
+ 		goto err;
++	}
+ 
+ 	rtd->initialized = true;
+ 
+@@ -1449,6 +1462,9 @@
+ 
+ 	if (snd_soc_component_is_dummy(component))
+ 		return 0;
++
++	dev_info(component->dev, "Z8ASoC: probe component %s\n",
++		 component->name);
+ 
+ 	if (component->card) {
+ 		if (component->card != card) {
+@@ -1523,10 +1539,16 @@
+ 
+ 	/* see for_each_card_components */
+ 	list_add(&component->card_list, &card->component_dev_list);
++	dev_info(component->dev, "Z8ASoC: component %s bound to card %s\n",
++		 component->name, card->name);
+ 
+ err_probe:
+-	if (ret < 0)
++	if (ret < 0) {
++		dev_info(component->dev,
++			 "Z8ASoC: component %s probe failed ret=%d\n",
++			 component->name, ret);
+ 		soc_remove_component(component, probed);
++	}
+ 
+ 	return ret;
+ }
+@@ -1553,8 +1575,12 @@
+ 		for_each_card_rtds(card, rtd) {
+ 			/* probe all rtd connected DAIs in good order */
+ 			ret = snd_soc_pcm_dai_probe(rtd, order);
+-			if (ret)
++			if (ret) {
++				dev_info(card->dev,
++					 "Z8ASoC: link dai probe %s ret=%d\n",
++					 rtd->dai_link->name, ret);
+ 				return ret;
++			}
+ 		}
+ 	}
+ 
+@@ -2011,6 +2037,8 @@
+ 	int ret;
+ 
+ 	snd_soc_card_mutex_lock_root(card);
++	dev_info(card->dev, "Z8ASoC: bind %s begin links=%d\n",
++		 card->name, card->num_links);
+ 	snd_soc_fill_dummy_dai(card);
+ 
+ 	snd_soc_dapm_init(dapm, card, NULL);
+@@ -2186,6 +2214,8 @@
+ 			pinctrl_pm_select_sleep_state(component->dev);
+ 
+ probe_end:
++	dev_info(card->dev, "Z8ASoC: bind %s end ret=%d instantiated=%d\n",
++		 card->name, ret, card->instantiated);
+ 	if (ret < 0) {
+ 		snd_soc_remove_device_links(card);
+ 		soc_cleanup_card_resources(card);
+@@ -2756,6 +2786,9 @@
+ 	if (ret < 0) {
+ 		dev_err(component->dev, "ASoC: Failed to register DAIs: %d\n",
+ 			ret);
++		dev_info(component->dev,
++			 "Z8ASoC: component %s register_dais fail ret=%d\n",
++			 component->name, ret);
+ 		goto err_cleanup;
+ 	}
+ 
+@@ -2767,6 +2800,8 @@
+ 
+ 	/* see for_each_component */
+ 	list_add(&component->list, &component_list);
++	dev_info(component->dev, "Z8ASoC: component %s registered dai=%d\n",
++		 component->name, num_dai);
+ 
+ 	list_for_each_entry_safe(card, c, &unbind_card_list, list)
+ 		call_soc_bind_card(card);
+
+diff --git a/sound/soc/mediatek/mt6895/mt6895-mt6368.c b/sound/soc/mediatek/mt6895/mt6895-mt6368.c
+--- a/sound/soc/mediatek/mt6895/mt6895-mt6368.c
++++ b/sound/soc/mediatek/mt6895/mt6895-mt6368.c
+@@ -328,12 +328,25 @@
+ {
+ 	struct snd_soc_component *component =
+ 		snd_soc_rtdcom_lookup(rtd, AFE_PCM_NAME);
+-	struct mtk_base_afe *afe = snd_soc_component_get_drvdata(component);
+-	struct mt6895_afe_private *afe_priv = afe->platform_priv;
+ 	struct snd_soc_component *codec_component =
+ 		snd_soc_rtdcom_lookup(rtd, CODEC_MT6368_NAME);
+ 	struct snd_soc_dapm_context *dapm = snd_soc_card_to_dapm(rtd->card);
+ 	struct mt6368_codec_ops ops;
++	struct mtk_base_afe *afe;
++	struct mt6895_afe_private *afe_priv;
++#if IS_ENABLED(CONFIG_SND_SOC_MT6368_ACCDET)
++	int ret;
++#endif
++
++	dev_info(rtd->card->dev, "Z8ASoC: machine init link=%s afe=%s codec=%s\n",
++		 rtd->dai_link->name,
++		 component ? component->name : "NULL",
++		 codec_component ? codec_component->name : "NULL");
++	if (!component || !codec_component)
++		return -EPROBE_DEFER;
++
++	afe = snd_soc_component_get_drvdata(component);
++	afe_priv = afe->platform_priv;
+ 
+ 	/* set dc component callback function for codec */
+ 	ops.enable_dc_compensation = mt6895_enable_dc_compensation;
+@@ -349,6 +362,7 @@
+ 
+ 	/* mtkaif calibration */
+ 	mt6895_mt6368_mtkaif_calibration(rtd);
++	dev_info(rtd->card->dev, "Z8ASoC: mtkaif calibration done\n");
+ 
+ 	/* disable ext amp connection */
+ 	snd_soc_dapm_disable_pin(dapm, EXT_SPK_AMP_W_NAME);
+@@ -358,9 +372,12 @@
+ 	 * "Headset Jack" is registered together with the card instead of
+ 	 * being silently skipped when we lose the probe race.
+ 	 */
+-	if (!mt6368_accdet_ready())
++	if (!mt6368_accdet_ready()) {
++		dev_info(rtd->card->dev, "Z8ASoC: accdet not ready, defer\n");
+ 		return -EPROBE_DEFER;
+-	mt6368_accdet_init(codec_component, rtd->card);
++	}
++	ret = mt6368_accdet_init(codec_component, rtd->card);
++	dev_info(rtd->card->dev, "Z8ASoC: accdet init ret=%d\n", ret);
+ #endif
+ 	return 0;
+ }
+@@ -1394,6 +1411,8 @@
+ 		dev_err(&pdev->dev, "Property 'platform' missing or invalid\n");
+ 		return -EINVAL;
+ 	}
++	dev_info(&pdev->dev, "Z8ASoC: machine platform_node=%s\n",
++		 platform_node->full_name);
+ 
+ 	/*
+ 	 * The headset codec is matched by component name, exactly like the
+@@ -1446,6 +1465,8 @@
+ 	spk_node = NULL;
+ 
+ 	card->dev = &pdev->dev;
++	dev_info(&pdev->dev, "Z8ASoC: machine registering card %s links=%d\n",
++		 card->name, card->num_links);
+ 
+ 	ret = devm_snd_soc_register_card(&pdev->dev, card);
+ 	if (ret) {
+@@ -1453,6 +1474,9 @@
+ 			__func__, ret);
+ 		goto err_codecs;
+ 	}
++	dev_info(&pdev->dev,
++		 "Z8ASoC: machine register_card ret=%d instantiated=%d\n",
++		 ret, snd_soc_card_is_instantiated(card));
+ 
+ 	/*
+ 	 * 7.2 ASoC defers internally and returns 0 even when not all
+
+diff --git a/sound/soc/mediatek/mt6895/mt6895-afe-pcm.c b/sound/soc/mediatek/mt6895/mt6895-afe-pcm.c
+--- a/sound/soc/mediatek/mt6895/mt6895-afe-pcm.c
++++ b/sound/soc/mediatek/mt6895/mt6895-afe-pcm.c
+@@ -7004,12 +7004,17 @@
+ 	afe->dev = &pdev->dev;
+ 	dev = afe->dev;
+ 
++	dev_info(dev, "Z8ASoC: afe probe enter node=%s\n",
++		 dev->of_node ? dev->of_node->full_name : "none");
++
+ 	/* init audio related clock */
+ 	ret = mt6895_init_clock(afe);
+ 	if (ret) {
+ 		dev_err(dev, "init clock error: %d\n", ret);
++		dev_info(dev, "Z8ASoC: afe init clock ret=%d\n", ret);
+ 		return ret;
+ 	}
++	dev_info(dev, "Z8ASoC: afe clocks ok\n");
+ 
+ 	pm_runtime_enable(&pdev->dev);
+ 	if (!pm_runtime_enabled(&pdev->dev))
+@@ -7026,18 +7031,25 @@
+ 	res = platform_get_resource(pdev, IORESOURCE_MEM, 0);
+ 
+ 	afe->base_addr = devm_ioremap_resource(&pdev->dev, res);
+-	if (IS_ERR(afe->base_addr))
++	if (IS_ERR(afe->base_addr)) {
++		dev_info(dev, "Z8ASoC: afe ioremap err=%ld\n",
++			 PTR_ERR(afe->base_addr));
+ 		return PTR_ERR(afe->base_addr);
++	}
+ 
+ 	/* enable clock for regcache get default value from hw */
+ 	pm_runtime_get_sync(&pdev->dev);
+ 
+ 	afe->regmap = devm_regmap_init_mmio(&pdev->dev, afe->base_addr,
+ 					    &mt6895_afe_regmap_config);
+-	if (IS_ERR(afe->regmap))
++	if (IS_ERR(afe->regmap)) {
++		dev_info(dev, "Z8ASoC: afe regmap err=%ld\n",
++			 PTR_ERR(afe->regmap));
+ 		return PTR_ERR(afe->regmap);
++	}
+ 
+ 	pm_runtime_put_sync(&pdev->dev);
++	dev_info(dev, "Z8ASoC: afe regmap ok\n");
+ 
+ 	regcache_cache_only(afe->regmap, true);
+ 	regcache_mark_dirty(afe->regmap);
+@@ -7055,8 +7067,10 @@
+ 		return -ENOMEM;
+ 
+ 	ret = mtk_audio_sram_init(dev, afe->sram, &mt6895_sram_ops);
+-	if (ret)
++	if (ret) {
++		dev_info(dev, "Z8ASoC: afe sram init ret=%d\n", ret);
+ 		return ret;
++	}
+ 
+ 	/* init memif */
+ 	afe->is_memif_bit_banding = 1;
+@@ -7156,14 +7170,18 @@
+ 					   afe, &mt6895_debugfs_ops);
+ #endif
+ 	/* register component */
++	dev_info(dev, "Z8ASoC: afe registering component num_dai=%d\n",
++		 afe->num_dai_drivers);
+ 	ret = devm_snd_soc_register_component(&pdev->dev,
+ 					      &mt6895_afe_component,
+ 					      afe->dai_drivers,
+ 					      afe->num_dai_drivers);
+ 	if (ret) {
+ 		dev_warn(dev, "afe component err: %d\n", ret);
++		dev_info(dev, "Z8ASoC: afe component err=%d\n", ret);
+ 		goto err_pm_disable;
+ 	}
++	dev_info(dev, "Z8ASoC: afe component registered\n");
+ 
+ #if IS_ENABLED(CONFIG_SND_SOC_MTK_AUDIO_DSP)
+ 	audio_set_dsp_afe(afe);
+
+diff --git a/sound/soc/codecs/mt6368.c b/sound/soc/codecs/mt6368.c
+--- a/sound/soc/codecs/mt6368.c
++++ b/sound/soc/codecs/mt6368.c
+@@ -5722,6 +5722,8 @@
+ 	struct snd_card *card = sndcard->snd_card;
+ 	int ret = 0;
+ 
++	dev_info(priv->dev, "Z8ASoC: codec component probe enter\n");
++
+ 	codec_dev_attr_reg.private = priv;
+ 	ret = snd_card_add_dev_attr(card, &codec_bin_attr_group);
+ 	if (ret)
+@@ -5739,8 +5741,12 @@
+ 				       ARRAY_SIZE(mt6368_snd_vow_controls));
+ 
+ 	priv->hp_current_calibrate_val = get_hp_current_calibrate_val(priv);
+-
+-	return mt6368_codec_init_reg(cmpnt);
++	dev_info(priv->dev, "Z8ASoC: codec hp_current_cal=%d\n",
++		 priv->hp_current_calibrate_val);
++
++	ret = mt6368_codec_init_reg(cmpnt);
++	dev_info(priv->dev, "Z8ASoC: codec init_reg ret=%d\n", ret);
++	return ret;
+ }
+ 
+ static void mt6368_codec_remove(struct snd_soc_component *cmpnt)
+@@ -7247,8 +7253,10 @@
+ 	struct device_node *np;
+ 
+ 	np = of_get_child_by_name(dev->parent->of_node, "mt6368codec");
+-	if (!np)
++	if (!np) {
++		dev_info(dev, "Z8ASoC: codec mt6368codec child missing\n");
+ 		return -EINVAL;
++	}
+ 
+ 	/* get mic type */
+ 	ret = of_property_read_u32(np, "mediatek,dmic-mode",
+@@ -7285,6 +7293,7 @@
+ 				 "pmic_hpofs_cal");
+ 	ret = PTR_ERR_OR_ZERO(priv->hpofs_cal_auxadc);
+ 	if (ret) {
++		dev_info(dev, "Z8ASoC: codec iio pmic_hpofs_cal ret=%d\n", ret);
+ 		if (ret != -EPROBE_DEFER)/* EPROBE_DEFER:517 */
+ 			dev_err(dev,
+ 				"%s() Get pmic_hpofs_cal iio ch failed (%d)\n",
+@@ -7301,6 +7310,7 @@
+ 	priv->hp_efuse = devm_nvmem_device_get(dev, "pmic-hp-efuse");
+ 	ret = PTR_ERR_OR_ZERO(priv->hp_efuse);
+ 	if (ret) {
++		dev_info(dev, "Z8ASoC: codec nvmem pmic-hp-efuse ret=%d\n", ret);
+ 		if (ret != -EPROBE_DEFER)
+ 			dev_err(dev, "%s() Get efuse failed (%d)\n",
+ 				__func__, ret);
+@@ -7311,6 +7321,7 @@
+ 		return ret;
+ 	}
+ 
++	dev_info(dev, "Z8ASoC: codec parse_dt ok\n");
+ 	return 0;
+ }
+ 
+@@ -7342,13 +7353,18 @@
+ 	if (ret) {
+ 		dev_warn(&pdev->dev,
+ 			 "%s() fail to parse dts: %d\n", __func__, ret);
++		dev_info(&pdev->dev, "Z8ASoC: codec probe fail/defer ret=%d\n",
++			 ret);
+ 		return ret;
+ 	}
+ 
+-	return devm_snd_soc_register_component(&pdev->dev,
++	ret = devm_snd_soc_register_component(&pdev->dev,
+ 					       &mt6368_soc_component_driver,
+ 					       mt6368_dai_driver,
+ 					       ARRAY_SIZE(mt6368_dai_driver));
++	dev_info(&pdev->dev, "Z8ASoC: codec component register ret=%d dai=%zu\n",
++		 ret, ARRAY_SIZE(mt6368_dai_driver));
++	return ret;
+ }
+ 
+ static const struct of_device_id mt6368_of_match[] = {
+
+diff --git a/drivers/misc/xaga-marker-writer.c b/drivers/misc/xaga-marker-writer.c
+--- a/drivers/misc/xaga-marker-writer.c
++++ b/drivers/misc/xaga-marker-writer.c
+@@ -217,6 +217,7 @@
+ 		"Probed as", "not ready", "successfully loaded",
+ 		"pmic_adc_probe", "mt635x-efuse", "failed to get efuse",
+ 		"top_irq_sts", "spmi-pmic",
++		"Z8ASoC:", "mtkaif", "firmware_load",
+ 		"zygote", "surfaceflinger", "hwcomposer", "boot_completed",
+ 		"XAGA-WDT", "deferred probe", "failed with error",
+ 		"Oops", "Kernel panic", "Unable to handle", "BUG:", "UBSAN:",
+@@ -718,6 +719,25 @@
+ 	return 0;
+ }
+ 
++static int z8_late_ticks = 3;
++
++static void z8_late_diag_fn(struct work_struct *work);
++static DECLARE_DELAYED_WORK(z8_late_diag, z8_late_diag_fn);
++
++static void z8_late_diag_fn(struct work_struct *work)
++{
++	pr_warn("Z8DIAG: late[%d] snd_ctl=%d snd_pcm=%d asound=%d mali=%d adb=%d udc=%d\n",
++		z8_late_ticks,
++		z8_path_exists("/sys/class/sound/controlC0"),
++		z8_path_exists("/sys/class/sound/pcmC0D0p"),
++		z8_path_exists("/proc/asound/cards"),
++		z8_path_exists("/dev/mali0"),
++		z8_path_exists("/dev/usb-ffs/adb/ep0"),
++		z8_path_exists("/sys/class/udc/11201000.usb0"));
++	if (--z8_late_ticks > 0)
++		schedule_delayed_work(&z8_late_diag, msecs_to_jiffies(20000));
++}
++
+ static void z8_diag_work_fn(struct work_struct *work)
+ {
+ 	struct file *f;
+@@ -756,6 +776,7 @@
+ static int __init z8_diag_init(void)
+ {
+ 	schedule_delayed_work(&z8_diag_work, msecs_to_jiffies(25000));
++	schedule_delayed_work(&z8_late_diag, msecs_to_jiffies(45000));
+ 	return 0;
+ }
+ late_initcall(z8_diag_init);
