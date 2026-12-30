@@ -1,0 +1,336 @@
+Subject: [PATCH] bringup: disable Mali gpu_metrics requirement, clear page private, add ASoC card diag
+
+R26 RAM boot (expdb sha16 27285a298c8bd6ef, XAGR 0x7F64000,
+total 771792) confirmed patch 0035: AFE probe reached stage 18 with
+ret=0 and zero missing clocks, and Mali accepted firmware header 0.1
+(legacy=1, entries parsed, mcu boot done, caps ok).  Two new blockers
+remain:
+
+  mali 13000000.mali: Failed to get the handler of gpu_metrics from trace buffer
+  mali 13000000.mali: Z8FW: load_init failed stage=7 ret=-2
+  BUG: Bad page state in process camera3rdhal  pfn:114c24
+  page dumped because: nonzero private
+
+The Z8 vendor firmware 0.1 has no gpu_metrics trace buffer, but the
+mt6895 Mali Makefile enables CONFIG_MALI_TRACE_POWER_GPU_WORK_PERIOD,
+so kbase_csf_scheduler_init() treats that buffer as mandatory and
+fails -ENOENT.  Separately, kbase_clear_dma_addr_as_priv() only clears
+PG_private without zeroing page->private; on Linux 7.x the free path
+bad-pages order>0 tail pages whose private field is nonzero.
+
+1. mali Makefile (mt6895 block): set
+   CONFIG_MALI_TRACE_POWER_GPU_WORK_PERIOD := n.  This removes the
+   ccflag and the gpu_metrics objects, so the scheduler no longer
+   requires the absent 0.1 trace buffer.
+2. mali_kbase_mem.h: zero page->private in
+   kbase_clear_dma_addr_as_priv() after ClearPagePrivate(), so order>0
+   tail pages pass free_pages_prepare() without Bad page reports.
+3. mt6895-afe-gpio.c: downgrade missing pinctrl state messages to
+   dev_dbg to stop 14 expected lines from filling XAGK.
+4. soc-core.c / sound/core/init.c: keep kernel-side globals for bind
+   attempt count, last bind ret/instantiated, snd_card_register ret
+   and its stage/error, so audio card state no longer depends on
+   sysfs/proc paths from the init fs namespace.  Also demote the
+   per-link "link init ok" log to dev_dbg (54 links) so the second
+   machine bind result fits in XAGK.
+5. xaga-marker-writer.c: late Z8DIAG now reports asoc bind state,
+   snd_card_register stage/error, snd_card_ref(0) registered/proc-link
+   state and id, plus the init-fs superblock type of /, /sys, /proc
+   and /config to explain why proc/configfs paths were invisible.
+
+---
+
+
+diff --git a/drivers/gpu/mediatek/mali-valhall/gpu/arm/midgard/Makefile b/drivers/gpu/mediatek/mali-valhall/gpu/arm/midgard/Makefile
+--- a/drivers/gpu/mediatek/mali-valhall/gpu/arm/midgard/Makefile
++++ b/drivers/gpu/mediatek/mali-valhall/gpu/arm/midgard/Makefile
+@@ -36,7 +36,9 @@
+ CONFIG_MALI_PMU_CPB128 := n
+ CONFIG_MALI_SCMI_ENABLE := n
+ CONFIG_LARGE_PAGE_SUPPORT := y
+-CONFIG_MALI_TRACE_POWER_GPU_WORK_PERIOD := y
++# Firmware 0.1 has no gpu_metrics trace buffer; the scheduler treats it as
++# mandatory when enabled and fails initialization with -ENOENT.
++CONFIG_MALI_TRACE_POWER_GPU_WORK_PERIOD := n
+ 
+ CONFIG_MALI_MTK_COMMON := y
+ CONFIG_MALI_MTK_BRINGUP := n
+
+diff --git a/drivers/gpu/mediatek/mali-valhall/gpu/arm/midgard/mali_kbase_mem.h b/drivers/gpu/mediatek/mali-valhall/gpu/arm/midgard/mali_kbase_mem.h
+--- a/drivers/gpu/mediatek/mali-valhall/gpu/arm/midgard/mali_kbase_mem.h
++++ b/drivers/gpu/mediatek/mali-valhall/gpu/arm/midgard/mali_kbase_mem.h
+@@ -1833,6 +1833,8 @@
+ static inline void kbase_clear_dma_addr_as_priv(struct page *p)
+ {
+ 	ClearPagePrivate(p);
++	/* free_pages_prepare() rejects tail pages with stale private data */
++	set_page_private(p, 0);
+ }
+ 
+ static inline struct kbase_page_metadata *kbase_page_private(struct page *p)
+
+diff --git a/sound/soc/mediatek/mt6895/mt6895-afe-gpio.c b/sound/soc/mediatek/mt6895/mt6895-afe-gpio.c
+--- a/sound/soc/mediatek/mt6895/mt6895-afe-gpio.c
++++ b/sound/soc/mediatek/mt6895/mt6895-afe-gpio.c
+@@ -78,7 +78,7 @@
+ 					aud_gpios[i].name);
+ 		if (IS_ERR(aud_gpios[i].gpioctrl)) {
+ 			ret = PTR_ERR(aud_gpios[i].gpioctrl);
+-			dev_err(afe->dev, "%s(), pinctrl_lookup_state %s fail, ret %d\n",
++			dev_dbg(afe->dev, "%s(), pinctrl_lookup_state %s fail, ret %d\n",
+ 				__func__, aud_gpios[i].name, ret);
+ 		} else
+ 			aud_gpios[i].gpio_prepare = true;
+
+diff --git a/sound/soc/soc-core.c b/sound/soc/soc-core.c
+--- a/sound/soc/soc-core.c
++++ b/sound/soc/soc-core.c
+@@ -48,6 +48,12 @@
+ static DEFINE_MUTEX(client_mutex);
+ static LIST_HEAD(component_list);
+ static LIST_HEAD(unbind_card_list);
++
++/* Z8 bring-up: last bind/card registration state for late diagnostics */
++int z8_asoc_bind_calls;
++int z8_asoc_bind_ret = -1000;
++int z8_asoc_bind_instantiated;
++int z8_asoc_snd_reg_ret = -1000;
+ 
+ #define for_each_component(component)			\
+ 	list_for_each_entry(component, &component_list, list)
+@@ -1367,7 +1373,7 @@
+ 			 dai_link->name, ret);
+ 		return ret;
+ 	}
+-	dev_info(card->dev, "Z8ASoC: link init %s ok\n", dai_link->name);
++	dev_dbg(card->dev, "Z8ASoC: link init %s ok\n", dai_link->name);
+ 
+ 	ret = snd_soc_runtime_set_dai_fmt(rtd, snd_soc_dai_auto_select_format(rtd));
+ 	if (ret) {
+@@ -2037,6 +2043,7 @@
+ 	int ret;
+ 
+ 	snd_soc_card_mutex_lock_root(card);
++	z8_asoc_bind_calls++;
+ 	dev_info(card->dev, "Z8ASoC: bind %s begin links=%d\n",
+ 		 card->name, card->num_links);
+ 	snd_soc_fill_dummy_dai(card);
+@@ -2198,6 +2205,7 @@
+ 	snd_soc_card_fixup_controls(card);
+ 
+ 	ret = snd_card_register(card->snd_card);
++	z8_asoc_snd_reg_ret = ret;
+ 	if (ret < 0) {
+ 		dev_err(card->dev, "ASoC: failed to register soundcard %d\n",
+ 				ret);
+@@ -2214,6 +2222,8 @@
+ 			pinctrl_pm_select_sleep_state(component->dev);
+ 
+ probe_end:
++	z8_asoc_bind_ret = ret;
++	z8_asoc_bind_instantiated = card->instantiated;
+ 	dev_info(card->dev, "Z8ASoC: bind %s end ret=%d instantiated=%d\n",
+ 		 card->name, ret, card->instantiated);
+ 	if (ret < 0) {
+
+diff --git a/sound/core/init.c b/sound/core/init.c
+--- a/sound/core/init.c
++++ b/sound/core/init.c
+@@ -37,6 +37,10 @@
+ /* locked for registering/using */
+ static DECLARE_BITMAP(snd_cards_lock, SNDRV_CARDS);
+ static struct snd_card *snd_cards[SNDRV_CARDS];
++
++/* Z8 bring-up: snd_card_register progress for late diagnostics */
++int z8_snd_reg_stage;
++int z8_snd_reg_err;
+ 
+ static DEFINE_MUTEX(snd_card_mutex);
+ 
+@@ -884,32 +888,49 @@
+ {
+ 	int err;
+ 
+-	if (snd_BUG_ON(!card))
++	z8_snd_reg_stage = 0;
++	z8_snd_reg_err = 0;
++	if (snd_BUG_ON(!card)) {
++		z8_snd_reg_err = -EINVAL;
+ 		return -EINVAL;
++	}
+ 
+ 	if (!card->registered) {
+ 		err = device_add(&card->card_dev);
+-		if (err < 0)
++		if (err < 0) {
++			z8_snd_reg_err = err;
+ 			return err;
++		}
+ 		card->registered = true;
+ 	} else {
+ 		if (card->managed)
+ 			devm_remove_action(card->dev, trigger_card_free, card);
+ 	}
++	z8_snd_reg_stage = 1;
+ 
+ 	if (card->managed) {
+ 		err = devm_add_action(card->dev, trigger_card_free, card);
+-		if (err < 0)
++		if (err < 0) {
++			z8_snd_reg_err = err;
+ 			return err;
++		}
+ 	}
+ 
+ 	err = snd_device_register_all(card);
+-	if (err < 0)
++	if (err < 0) {
++		z8_snd_reg_err = err;
+ 		return err;
++	}
++	z8_snd_reg_stage = 2;
+ 	scoped_guard(mutex, &snd_card_mutex) {
+ 		if (snd_cards[card->number]) {
+ 			/* already registered */
+-			return snd_info_card_register(card); /* register pending info */
++			err = snd_info_card_register(card); /* register pending info */
++			if (err < 0)
++				z8_snd_reg_err = err;
++			else
++				z8_snd_reg_stage = 4;
++			return err;
+ 		}
+ 		if (*card->id) {
+ 			/* make a unique id name from the given string */
+@@ -927,9 +948,13 @@
+ 		}
+ 		snd_cards[card->number] = card;
+ 	}
++	z8_snd_reg_stage = 3;
+ 	err = snd_info_card_register(card);
+-	if (err < 0)
++	if (err < 0) {
++		z8_snd_reg_err = err;
+ 		return err;
++	}
++	z8_snd_reg_stage = 4;
+ 
+ #if IS_ENABLED(CONFIG_SND_MIXER_OSS)
+ 	if (snd_mixer_oss_notify_callback)
+
+diff --git a/drivers/misc/xaga-marker-writer.c b/drivers/misc/xaga-marker-writer.c
+--- a/drivers/misc/xaga-marker-writer.c
++++ b/drivers/misc/xaga-marker-writer.c
+@@ -41,6 +41,7 @@
+ #include <linux/printk.h>
+ #include <linux/fs.h>
+ #include <linux/fs_struct.h>
++#include <linux/mount.h>
+ #include <linux/namei.h>
+ #include <linux/workqueue.h>
+ #include <linux/xaga_marker.h>
+@@ -50,6 +51,9 @@
+ #include <linux/font.h>
+ #include <linux/of.h>
+ #include <linux/spinlock.h>
++#if IS_ENABLED(CONFIG_SND)
++#include <sound/core.h>
++#endif
+ 
+ #include <asm/cacheflush.h>
+ 
+@@ -715,6 +719,12 @@
+ extern int z8_afe_clk_stage;
+ extern int z8_afe_clk_ret;
+ extern void z8_mali_fw_status(int *stage, int *ret);
++extern int z8_asoc_bind_calls;
++extern int z8_asoc_bind_ret;
++extern int z8_asoc_bind_instantiated;
++extern int z8_asoc_snd_reg_ret;
++extern int z8_snd_reg_stage;
++extern int z8_snd_reg_err;
+ 
+ static int z8_path_exists(const char *p)
+ {
+@@ -728,6 +738,21 @@
+ 	return 0;
+ }
+ 
++static void z8_path_sb(const char *p, char *buf, size_t len)
++{
++	struct path path;
++	int err;
++
++	scoped_with_init_fs();
++	err = kern_path(p, LOOKUP_FOLLOW, &path);
++	if (err) {
++		snprintf(buf, len, "err%d", err);
++		return;
++	}
++	snprintf(buf, len, "%s", path.mnt->mnt_sb->s_type->name);
++	path_put(&path);
++}
++
+ static void z8_read_head(const char *p, char *buf, size_t len)
+ {
+ 	struct file *f;
+@@ -763,8 +788,11 @@
+ 	char cards[120];
+ 	char udc[40];
+ 	char udc_state[40];
++	char sb_root[16], sb_sys[16], sb_proc[16], sb_cfg[16];
++	char snd0_id[24] = "-";
+ 	int afe_stage = -1, afe_ret = 0;
+ 	int mali_stage = -1, mali_ret = 0;
++	int snd0 = 0, snd0_reg = 0, snd0_link = 0;
+ 
+ 	z8_read_head("/proc/asound/cards", cards, sizeof(cards));
+ 	z8_read_head("/config/usb_gadget/g1/UDC", udc, sizeof(udc));
+@@ -772,12 +800,31 @@
+ 		     sizeof(udc_state));
+ 	z8_afe_status(&afe_stage, &afe_ret);
+ 	z8_mali_fw_status(&mali_stage, &mali_ret);
+-	pr_warn("Z8DIAG: late[%d] snd_ctl=%d snd_pcm=%d card0=%d asound=%d mali=%d adb=%d udc=%d cards=[%s]\n",
++#if IS_ENABLED(CONFIG_SND)
++	{
++		struct snd_card *card = snd_card_ref(0);
++
++		if (card) {
++			snd0 = 1;
++			snd0_reg = card->registered;
++			snd0_link = card->proc_root_link != NULL;
++			if (card->id[0])
++				strscpy(snd0_id, card->id, sizeof(snd0_id));
++			snd_card_unref(card);
++		}
++	}
++#endif
++	z8_path_sb("/", sb_root, sizeof(sb_root));
++	z8_path_sb("/sys", sb_sys, sizeof(sb_sys));
++	z8_path_sb("/proc", sb_proc, sizeof(sb_proc));
++	z8_path_sb("/config", sb_cfg, sizeof(sb_cfg));
++	pr_warn("Z8DIAG: late[%d] snd_ctl=%d snd_pcm=%d card0=%d asound=%d pd=%d mali=%d adb=%d udc=%d cards=[%s]\n",
+ 		z8_late_ticks,
+ 		z8_path_exists("/sys/class/sound/controlC0"),
+ 		z8_path_exists("/sys/class/sound/pcmC0D0p"),
+ 		z8_path_exists("/sys/class/sound/card0"),
+ 		z8_path_exists("/proc/asound/cards"),
++		z8_path_exists("/proc/asound"),
+ 		z8_path_exists("/dev/mali0"),
+ 		z8_path_exists("/dev/usb-ffs/adb/ep0"),
+ 		z8_path_exists("/sys/class/udc/11201000.usb0"),
+@@ -790,8 +837,12 @@
+ 		z8_path_exists("/sys/bus/platform/drivers/mt6895-audio/1e100000.mt6895-afe-pcm"),
+ 		z8_path_exists("/sys/bus/platform/devices/1e100000.mt6895-afe-pcm"),
+ 		mali_stage, mali_ret);
+-	pr_warn("Z8DIAG: late[%d] usb g1=%d f1=%d UDC=[%s] state=[%s]\n",
+-		z8_late_ticks,
++	pr_warn("Z8DIAG: late[%d] asoc calls=%d bind=%d inst=%d sndreg=%d/%d/%d snd0=%d reg=%d link=%d id=%s\n",
++		z8_late_ticks, z8_asoc_bind_calls, z8_asoc_bind_ret,
++		z8_asoc_bind_instantiated, z8_snd_reg_stage, z8_snd_reg_err,
++		z8_asoc_snd_reg_ret, snd0, snd0_reg, snd0_link, snd0_id);
++	pr_warn("Z8DIAG: late[%d] fs root=%s sys=%s proc=%s cfg=%s usb g1=%d f1=%d UDC=[%s] state=[%s]\n",
++		z8_late_ticks, sb_root, sb_sys, sb_proc, sb_cfg,
+ 		z8_path_exists("/config/usb_gadget/g1/UDC"),
+ 		z8_path_exists("/config/usb_gadget/g1/configs/b.1/f1"),
+ 		udc, udc_state);
