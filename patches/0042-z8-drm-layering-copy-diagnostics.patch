@@ -1,0 +1,38 @@
+diff --git a/drivers/gpu/drm/mediatek/mediatek_v2/mtk_layering_rule_base.c b/drivers/gpu/drm/mediatek/mediatek_v2/mtk_layering_rule_base.c
+index f1642bd..d91dfb9 100644
+--- a/drivers/gpu/drm/mediatek/mediatek_v2/mtk_layering_rule_base.c
++++ b/drivers/gpu/drm/mediatek/mediatek_v2/mtk_layering_rule_base.c
+@@ -3890,14 +3890,28 @@ _copy_layer_info_from_disp(struct drm_mtk_layering_info *disp_info_user,
+ 		memcpy(l_info->input_config[disp_idx],
+ 		       disp_info_user->input_config[disp_idx], layer_size);
+ 	} else {
+-		if (copy_from_user(l_info->input_config[disp_idx],
+-				   disp_info_user->input_config[disp_idx],
+-				   layer_size)) {
+-			DDPPR_ERR("%s:%d copy failed:(0x%p,0x%p), size:%ld\n",
++		int __z8_rd;
++
++		DDPPR_ERR("Z8LR: d%d ln=%d src=%px dst=%px mml=%px gles=%d/%d dm=%d ic=%px,%px,%px\n",
++			 disp_idx, layer_num,
++			 disp_info_user->input_config[disp_idx],
++			 l_info->input_config[disp_idx],
++			 disp_info_user->mml_cfg[disp_idx],
++			 l_info->gles_head[disp_idx], l_info->gles_tail[disp_idx],
++			 l_info->disp_mode[disp_idx],
++			 disp_info_user->input_config[0], disp_info_user->input_config[1],
++			 disp_info_user->input_config[3]);
++		__z8_rd = copy_from_user(l_info->input_config[disp_idx],
++					     disp_info_user->input_config[disp_idx],
++					     layer_size);
++		if (__z8_rd) {
++			DDPPR_ERR("%s:%d copy failed:(0x%p,0x%p), size:%ld rem=%d ao=%d\n",
+ 					__func__, __LINE__,
+ 					l_info->input_config[disp_idx],
+ 					disp_info_user->input_config[disp_idx],
+-					layer_size);
++					layer_size, __z8_rd,
++					access_ok(disp_info_user->input_config[disp_idx],
++						  layer_size));
+ 			return -EFAULT;
+ 		}
+ 		if (copy_from_user(l_info->mml_cfg[disp_idx],
