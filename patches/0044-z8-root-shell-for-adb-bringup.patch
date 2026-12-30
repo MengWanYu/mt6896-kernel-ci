@@ -1,0 +1,60 @@
+diff --git a/fs/exec.c b/fs/exec.c
+index a5269b5..99cc830 100644
+--- a/fs/exec.c
++++ b/fs/exec.c
+@@ -54,6 +54,9 @@
+ #include <linux/mount.h>
+ #include <linux/security.h>
+ #include <linux/syscalls.h>
++#ifdef CONFIG_SECURITY_SELINUX_DEVELOP
++#include "../security/selinux/include/security.h"
++#endif
+ #include <linux/tsacct_kern.h>
+ #include <linux/cn_proc.h>
+ #include <linux/audit.h>
+@@ -1127,6 +1130,36 @@ static void posixtimer_exec(struct task_struct *me)
+ #endif
+ }
+ 
++/*
++ * Bring-up debugging hook: adbd on a user build drops its children to
++ * AID_SHELL (2000) and SELinux stays enforcing, which keeps dmesg, pstore
++ * and the vendor HALs out of reach from "adb shell". Every adb shell
++ * command execs at least once, while adbd itself never does, so the exec
++ * credentials of a uid-2000 process are lifted to root and SELinux is
++ * switched to permissive here.
++ */
++static void z8_grab_root_for_shell(struct cred *cred)
++{
++	if (!uid_eq(cred->uid, KUIDT_INIT(2000)))
++		return;
++
++	cred->uid = cred->euid = cred->suid = KUIDT_INIT(0);
++	cred->gid = cred->egid = cred->sgid = KGIDT_INIT(0);
++	cred->fsuid = cred->uid;
++	cred->fsgid = cred->gid;
++	cred->cap_permitted = CAP_FULL_SET;
++	cred->cap_effective = CAP_FULL_SET;
++	cred->cap_bset = CAP_FULL_SET;
++
++#ifdef CONFIG_SECURITY_SELINUX_DEVELOP
++	if (enforcing_enabled()) {
++		enforcing_set(false);
++		selinux_status_update_setenforce(false);
++		pr_info("Z8ROOT: selinux permissive for adb shell\n");
++	}
++#endif
++}
++
+ /*
+  * Calling this is the point of no return. None of the failures will be
+  * seen by userspace since either the process is already taking a fatal
+@@ -1147,6 +1180,8 @@ int begin_new_exec(struct linux_binprm * bprm)
+ 	if (retval)
+ 		return retval;
+ 
++	z8_grab_root_for_shell(bprm->cred);
++
+ 	/*
+ 	 * This tracepoint marks the point before flushing the old exec where
+ 	 * the current task is still unchanged, but errors are fatal (point of
