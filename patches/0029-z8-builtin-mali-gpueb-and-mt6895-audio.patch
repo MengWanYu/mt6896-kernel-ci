@@ -162,3 +162,18 @@ index d8f2a15..4b9c312 100644
  
  # BT CVSD driver
  obj-$(CONFIG_SND_SOC_MTK_BTCVSD) += mtk-btcvsd.o
+diff --git a/drivers/gpu/mediatek/gpu_bm/gpu_bm.c b/drivers/gpu/mediatek/gpu_bm/gpu_bm.c
+index 8a9c0e1..9c7d3f2 100644
+--- a/drivers/gpu/mediatek/gpu_bm/gpu_bm.c
++++ b/drivers/gpu/mediatek/gpu_bm/gpu_bm.c
+@@ -232,9 +232,8 @@ static void setupfw_work_handler(struct work_struct *work)
+ 		ret);
+ 
+ #else
+-	if (ret == -1)
+-		pr_debug("%s: sspm_ipi is not support!\n", __func__);
++	pr_debug("%s: sspm_ipi is not support!\n", __func__);
+ #endif /* CONFIG_MTK_QOS_FRAMEWORK */
+ }
+ 
+ static void _MTKGPUQoS_setupFW(phys_addr_t phyaddr, size_t size)
