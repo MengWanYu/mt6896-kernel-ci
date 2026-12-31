@@ -1,0 +1,15 @@
+diff --git a/drivers/misc/mediatek/vcp/rv/Makefile b/drivers/misc/mediatek/vcp/rv/Makefile
+index 2d37ebe..82811a6 100644
+--- a/drivers/misc/mediatek/vcp/rv/Makefile
++++ b/drivers/misc/mediatek/vcp/rv/Makefile
+@@ -11,7 +11,9 @@ vcp-$(CONFIG_MTK_TINYSYS_VCP_SUPPORT) += vcp_vcpctl.o
+ vcp-$(CONFIG_MTK_TINYSYS_VCP_SUPPORT) += vcp_feature_table.o
+ vcp-$(CONFIG_MTK_TINYSYS_VCP_SUPPORT) += vcp_awake.o
+ 
+-ccflags-y += -D DEBUG_DO -fno-pic -mcmodel=large
++# The 6.12 GKI kernel links as position independent code; -fno-pic objects
++# fail with MOVW_UABS relocation errors, so keep the default code model.
++ccflags-y += -D DEBUG_DO
+ ccflags-y += -I$(srctree)/drivers/misc/mediatek/vcp/include
+ ccflags-y += -I$(srctree)/drivers/misc/mediatek/include
+ ccflags-y += -I$(srctree)/drivers/misc/mediatek/vcp/rv
