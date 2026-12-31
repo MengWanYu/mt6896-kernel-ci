@@ -1,17 +1,16 @@
 diff --git a/drivers/gpu/drm/drm_ioctl.c b/drivers/gpu/drm/drm_ioctl.c
-index a66424a..e1a84c2 100644
+index a66424a..ca43ead 100644
 --- a/drivers/gpu/drm/drm_ioctl.c
 +++ b/drivers/gpu/drm/drm_ioctl.c
-@@ -29,6 +29,8 @@
+@@ -29,6 +29,7 @@
   */
  
  #include <linux/export.h>
 +#include <linux/atomic.h>
-+#include <linux/hexdump.h>
  #include <linux/nospec.h>
  #include <linux/pci.h>
  #include <linux/uaccess.h>
-@@ -911,6 +913,19 @@ long drm_ioctl(struct file *filp,
+@@ -911,6 +912,19 @@ long drm_ioctl(struct file *filp,
  	if (ksize > in_size)
  		memset(kdata + in_size, 0, ksize - in_size);
  

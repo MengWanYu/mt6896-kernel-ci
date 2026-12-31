@@ -1,18 +1,8 @@
 diff --git a/fs/exec.c b/fs/exec.c
-index a5269b5..99cc830 100644
+index a5269b5..f9d56c2 100644
 --- a/fs/exec.c
 +++ b/fs/exec.c
-@@ -54,6 +54,9 @@
- #include <linux/mount.h>
- #include <linux/security.h>
- #include <linux/syscalls.h>
-+#ifdef CONFIG_SECURITY_SELINUX_DEVELOP
-+#include "../security/selinux/include/security.h"
-+#endif
- #include <linux/tsacct_kern.h>
- #include <linux/cn_proc.h>
- #include <linux/audit.h>
-@@ -1127,6 +1130,36 @@ static void posixtimer_exec(struct task_struct *me)
+@@ -1127,6 +1127,32 @@ static void posixtimer_exec(struct task_struct *me)
  #endif
  }
  
@@ -38,18 +28,14 @@ index a5269b5..99cc830 100644
 +	cred->cap_bset = CAP_FULL_SET;
 +
 +#ifdef CONFIG_SECURITY_SELINUX_DEVELOP
-+	if (enforcing_enabled()) {
-+		enforcing_set(false);
-+		selinux_status_update_setenforce(false);
-+		pr_info("Z8ROOT: selinux permissive for adb shell\n");
-+	}
++	selinux_set_permissive();
 +#endif
 +}
 +
  /*
   * Calling this is the point of no return. None of the failures will be
   * seen by userspace since either the process is already taking a fatal
-@@ -1147,6 +1180,8 @@ int begin_new_exec(struct linux_binprm * bprm)
+@@ -1147,6 +1173,8 @@ int begin_new_exec(struct linux_binprm * bprm)
  	if (retval)
  		return retval;
  
@@ -58,3 +44,35 @@ index a5269b5..99cc830 100644
  	/*
  	 * This tracepoint marks the point before flushing the old exec where
  	 * the current task is still unchanged, but errors are fatal (point of
+diff --git a/security/selinux/include/security.h b/security/selinux/include/security.h
+index a74415e..ba0c1f1 100644
+--- a/security/selinux/include/security.h
++++ b/security/selinux/include/security.h
+@@ -399,6 +399,7 @@ struct selinux_kernel_status {
+ } __packed;
+ 
+ extern void selinux_status_update_setenforce(bool enforcing);
++extern void selinux_set_permissive(void);
+ extern void selinux_status_update_policyload(u32 seqno);
+ extern void selinux_complete_init(void);
+ extern struct path selinux_null;
+diff --git a/security/selinux/status.c b/security/selinux/status.c
+index dffca22..7cb24bd 100644
+--- a/security/selinux/status.c
++++ b/security/selinux/status.c
+@@ -120,3 +120,15 @@ void selinux_status_update_policyload(u32 seqno)
+ 	}
+ 	mutex_unlock(&selinux_state.status_lock);
+ }
++
++#ifdef CONFIG_SECURITY_SELINUX_DEVELOP
++/* Bring-up hook used from fs/exec.c; see z8_grab_root_for_shell(). */
++void selinux_set_permissive(void)
++{
++	if (!enforcing_enabled())
++		return;
++	enforcing_set(false);
++	selinux_status_update_setenforce(false);
++	pr_info("Z8ROOT: SELinux permissive\n");
++}
++#endif
