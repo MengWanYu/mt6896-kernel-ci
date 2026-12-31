@@ -1,0 +1,246 @@
+diff --git a/drivers/gpu/drm/mediatek/mediatek_v2/mtk_layering_rule_base.c b/drivers/gpu/drm/mediatek/mediatek_v2/mtk_layering_rule_base.c
+index d91dfb9..8737042 100644
+--- a/drivers/gpu/drm/mediatek/mediatek_v2/mtk_layering_rule_base.c
++++ b/drivers/gpu/drm/mediatek/mediatek_v2/mtk_layering_rule_base.c
+@@ -3849,6 +3849,154 @@ static int check_disp_info(struct drm_mtk_layering_info *disp_info)
+ 	return 0;
+ }
+ 
++/*
++ * The vendor HWC was built against the Android 12 (5.10) UAPI of this
++ * ioctl: a 160-byte struct drm_mtk_layering_info with mml_cfg[] directly
++ * after hrt_idx, and 60-byte layer elements. The DRM core zero-fills the
++ * rest of the current 384-byte layout, which turns the mml_cfg[] pointers
++ * into frame_idx[] halves and leaves mml_cfg[] NULL. Such calls are
++ * converted for the duration of the ioctl and written back in their own
++ * layout; layering_info_510 is guarded by layering_rule_lock.
++ */
++struct mtk_layering_info_510 {
++	struct drm_mtk_layer_config *input_config[LYE_CRTC];
++	int disp_mode[LYE_CRTC];
++	int disp_mode_idx[LYE_CRTC];
++	int layer_num[LYE_CRTC];
++	int gles_head[LYE_CRTC];
++	int gles_tail[LYE_CRTC];
++	int hrt_num;
++	int res_idx;
++	uint32_t hrt_weight;
++	uint32_t hrt_idx;
++	struct mml_frame_info *mml_cfg[LYE_CRTC];
++};
++
++struct mtk_layer_config_510 {
++	__u32 ovl_id;
++	__u32 src_fmt;
++	int dataspace;
++	__u32 dst_offset_x, dst_offset_y;
++	__u32 dst_width, dst_height;
++	int ext_sel_layer;
++	__u32 src_offset_x, src_offset_y;
++	__u32 src_width, src_height;
++	__u32 layer_caps;
++	__u32 clip;
++	__u8 compress;
++	__u8 secure;
++};
++
++static_assert(sizeof(struct mtk_layering_info_510) == 160);
++static_assert(sizeof(struct mtk_layer_config_510) == 60);
++
++static bool layering_info_510;
++static int layering_info_510_dumped;
++
++static void layer_config_from_510(struct drm_mtk_layer_config *dst,
++				  const struct mtk_layer_config_510 *src)
++{
++	memcpy(dst, src, offsetofend(struct mtk_layer_config_510, clip));
++	dst->buffer_alloc_id = 0;
++	dst->compress = src->compress;
++	dst->secure = src->secure;
++	dst->wcg_force_gpu = 0;
++}
++
++static void layer_config_to_510(struct mtk_layer_config_510 *dst,
++				const struct drm_mtk_layer_config *src)
++{
++	memcpy(dst, src, offsetofend(struct mtk_layer_config_510, clip));
++	dst->compress = src->compress;
++	dst->secure = src->secure;
++}
++
++static int copy_layer_config_from_510_user(struct drm_mtk_layer_config *dst,
++					   const void __user *src, int layer_num)
++{
++	struct mtk_layer_config_510 *buf;
++	size_t size = sizeof(*buf) * layer_num;
++	int i, ret = 0;
++
++	buf = vzalloc(size);
++	if (!buf)
++		return -ENOMEM;
++	if (copy_from_user(buf, src, size)) {
++		ret = -EFAULT;
++		goto out;
++	}
++	if (!layering_info_510_dumped++)
++		print_hex_dump(KERN_INFO, "Z8L510 layer: ", DUMP_PREFIX_OFFSET, 32, 4,
++			       buf, min_t(size_t, size, 0xc0), false);
++	for (i = 0; i < layer_num; i++)
++		layer_config_from_510(&dst[i], &buf[i]);
++out:
++	vfree(buf);
++	return ret;
++}
++
++static int copy_layer_config_to_510_user(void __user *dst,
++				const struct drm_mtk_layer_config *src, int layer_num)
++{
++	struct mtk_layer_config_510 *buf;
++	size_t size = sizeof(*buf) * layer_num;
++	int i, ret = 0;
++
++	buf = vzalloc(size);
++	if (!buf)
++		return -ENOMEM;
++	for (i = 0; i < layer_num; i++)
++		layer_config_to_510(&buf[i], &src[i]);
++	if (copy_to_user(dst, buf, size))
++		ret = -EFAULT;
++	vfree(buf);
++	return ret;
++}
++
++static bool layering_info_from_510(struct drm_mtk_layering_info *info,
++				   struct mtk_layering_info_510 *orig)
++{
++	struct mtk_layering_info_510 in;
++	int i;
++
++	/* only a 5.10 call can carry layers without a reachable mml_cfg[] */
++	for (i = 0; i < LYE_CRTC; i++) {
++		if (info->layer_num[i] > 0 && !info->mml_cfg[i])
++			break;
++	}
++	if (i == LYE_CRTC)
++		return false;
++
++	in = *(struct mtk_layering_info_510 *)info;
++	*orig = in;
++	memset(info, 0, sizeof(*info));
++	for (i = 0; i < LYE_CRTC; i++) {
++		info->input_config[i] = in.input_config[i];
++		info->disp_mode[i] = in.disp_mode[i];
++		info->disp_mode_idx[i] = in.disp_mode_idx[i];
++		info->layer_num[i] = in.layer_num[i];
++		info->gles_head[i] = in.gles_head[i];
++		info->gles_tail[i] = in.gles_tail[i];
++		info->mml_cfg[i] = in.mml_cfg[i];
++	}
++	info->hrt_num = in.hrt_num;
++	info->res_idx = in.res_idx;
++	info->hrt_weight = in.hrt_weight;
++	info->hrt_idx = in.hrt_idx;
++	return true;
++}
++
++static void layering_info_to_510(struct drm_mtk_layering_info *info,
++				 const struct mtk_layering_info_510 *orig)
++{
++	struct mtk_layering_info_510 out = *orig;
++
++	out.hrt_num = info->hrt_num;
++	out.hrt_weight = info->hrt_weight;
++	out.hrt_idx = info->hrt_idx;
++	*(struct mtk_layering_info_510 *)info = out;
++}
++
+ static int
+ _copy_layer_info_from_disp(struct drm_mtk_layering_info *disp_info_user,
+ 			   int debug_mode, int disp_idx)
+@@ -3890,28 +4038,21 @@ _copy_layer_info_from_disp(struct drm_mtk_layering_info *disp_info_user,
+ 		memcpy(l_info->input_config[disp_idx],
+ 		       disp_info_user->input_config[disp_idx], layer_size);
+ 	} else {
+-		int __z8_rd;
+-
+-		DDPPR_ERR("Z8LR: d%d ln=%d src=%px dst=%px mml=%px gles=%d/%d dm=%d ic=%px,%px,%px\n",
+-			 disp_idx, layer_num,
+-			 disp_info_user->input_config[disp_idx],
+-			 l_info->input_config[disp_idx],
+-			 disp_info_user->mml_cfg[disp_idx],
+-			 l_info->gles_head[disp_idx], l_info->gles_tail[disp_idx],
+-			 l_info->disp_mode[disp_idx],
+-			 disp_info_user->input_config[0], disp_info_user->input_config[1],
+-			 disp_info_user->input_config[3]);
+-		__z8_rd = copy_from_user(l_info->input_config[disp_idx],
++		if (layering_info_510)
++			ret = copy_layer_config_from_510_user(
++				l_info->input_config[disp_idx],
++				disp_info_user->input_config[disp_idx],
++				layer_num);
++		else
++			ret = copy_from_user(l_info->input_config[disp_idx],
+ 					     disp_info_user->input_config[disp_idx],
+ 					     layer_size);
+-		if (__z8_rd) {
+-			DDPPR_ERR("%s:%d copy failed:(0x%p,0x%p), size:%ld rem=%d ao=%d\n",
++		if (ret) {
++			DDPPR_ERR("%s:%d copy failed:(0x%p,0x%p), size:%ld\n",
+ 					__func__, __LINE__,
+ 					l_info->input_config[disp_idx],
+ 					disp_info_user->input_config[disp_idx],
+-					layer_size, __z8_rd,
+-					access_ok(disp_info_user->input_config[disp_idx],
+-						  layer_size));
++					layer_size);
+ 			return -EFAULT;
+ 		}
+ 		if (copy_from_user(l_info->mml_cfg[disp_idx],
+@@ -3924,6 +4065,10 @@ _copy_layer_info_from_disp(struct drm_mtk_layering_info *disp_info_user,
+ 					mml_cfg_size);
+ 			return -EFAULT;
+ 		}
++		if (layering_info_510 && layering_info_510_dumped == 1)
++			print_hex_dump(KERN_INFO, "Z8L510 mml: ", DUMP_PREFIX_OFFSET, 32, 4,
++				       l_info->mml_cfg[disp_idx],
++				       min_t(unsigned long, mml_cfg_size, 0x180), false);
+ 	}
+ 
+ 	return ret;
+@@ -3976,8 +4121,14 @@ _copy_layer_info_by_disp(struct drm_mtk_layering_info *disp_info_user,
+ 		memcpy(disp_info_user->input_config[disp_idx],
+ 		       l_info->input_config[disp_idx], layer_size);
+ 	} else {
+-		if (copy_to_user(disp_info_user->input_config[disp_idx],
+-				 l_info->input_config[disp_idx], layer_size)) {
++		if (layering_info_510)
++			ret = copy_layer_config_to_510_user(
++				disp_info_user->input_config[disp_idx],
++				l_info->input_config[disp_idx], layer_num);
++		else
++			ret = copy_to_user(disp_info_user->input_config[disp_idx],
++					  l_info->input_config[disp_idx], layer_size);
++		if (ret) {
+ 			DDPINFO("[DISP][FB]: copy_to_user failed! line:%d\n",
+ 				__LINE__);
+ 			ret = -EFAULT;
+@@ -5745,12 +5896,19 @@ int mtk_layering_rule_ioctl(struct drm_device *dev, void *data,
+ 			    struct drm_file *file_priv)
+ {
+ 	struct drm_mtk_layering_info *disp_info_user = data;
++	struct mtk_layering_info_510 orig_510;
++	bool was_510;
+ 	int ret;
+ 
+ 	mutex_lock(&layering_rule_lock);
++	was_510 = layering_info_from_510(disp_info_user, &orig_510);
++	layering_info_510 = was_510;
+ 	ret = layering_rule_start(disp_info_user, 0, dev);
+ 	if (ret < 0)
+ 		DDPPR_ERR("layering_rule_start error:%d\n", ret);
++	if (was_510)
++		layering_info_to_510(disp_info_user, &orig_510);
++	layering_info_510 = false;
+ 	mutex_unlock(&layering_rule_lock);
+ 
+ 	return 0;
