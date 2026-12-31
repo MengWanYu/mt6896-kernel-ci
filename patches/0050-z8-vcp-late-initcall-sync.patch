@@ -1,0 +1,13 @@
+diff --git a/drivers/misc/mediatek/vcp/rv/vcp_helper.c b/drivers/misc/mediatek/vcp/rv/vcp_helper.c
+index 5d7a245..29c69fa 100644
+--- a/drivers/misc/mediatek/vcp/rv/vcp_helper.c
++++ b/drivers/misc/mediatek/vcp/rv/vcp_helper.c
+@@ -2822,7 +2822,7 @@ static void __exit vcp_exit(void)
+ 	platform_driver_unregister(&mtk_vcp_device);
+ }
+ 
+-device_initcall_sync(vcp_init);
++late_initcall_sync(vcp_init);
+ module_exit(vcp_exit);
+ 
+ MODULE_DESCRIPTION("MEDIATEK Module VCP driver");

@@ -1,0 +1,30 @@
+diff --git a/drivers/misc/mediatek/smi/mtk-smi-dbg.c b/drivers/misc/mediatek/smi/mtk-smi-dbg.c
+index 2f1abdb..f31516f 100644
+--- a/drivers/misc/mediatek/smi/mtk-smi-dbg.c
++++ b/drivers/misc/mediatek/smi/mtk-smi-dbg.c
+@@ -628,9 +628,9 @@ static s32 mtk_smi_dbg_parse(struct platform_device *pdev,
+ 		return -EINVAL;
+ 	node[id].pa = res->start;
+ 
+-	va = devm_ioremap(&pdev->dev, res->start, 0x1000);
+-	if (IS_ERR(va))
+-		return PTR_ERR(va);
++	va = ioremap(res->start, 0x1000);
++	if (!va)
++		return -ENOMEM;
+ 	node[id].va = va;
+ 
+ 	node[id].regs_nr = larb ? SMI_LARB_REGS_NR : SMI_COMM_REGS_NR;
+@@ -725,9 +725,9 @@ static s32 mtk_smi_dbg_probe(struct mtk_smi_dbg *smi)
+ 			return -EINVAL;
+ 		smi->rsi[id].pa = res->start;
+ 
+-		va = devm_ioremap(&pdev->dev, res->start, 0x1000);
+-		if (IS_ERR(va))
+-			return PTR_ERR(va);
++		va = ioremap(res->start, 0x1000);
++		if (!va)
++			return -ENOMEM;
+ 		smi->rsi[id].va = va;
+ 
+ 		smi->rsi[id].regs_nr = SMI_RSI_REGS_NR;

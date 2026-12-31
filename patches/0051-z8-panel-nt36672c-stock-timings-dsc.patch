@@ -1,0 +1,68 @@
+diff --git a/drivers/gpu/drm/panel/panel-novatek-nt36672e.c b/drivers/gpu/drm/panel/panel-novatek-nt36672e.c
+index 0dd3bee..6ee2052 100644
+--- a/drivers/gpu/drm/panel/panel-novatek-nt36672e.c
++++ b/drivers/gpu/drm/panel/panel-novatek-nt36672e.c
+@@ -929,15 +929,15 @@ static const struct panel_desc nt36672e_panel_desc = {
+ /* iQOO Z8 实际面板：1080x2388 @120Hz（来自 /sys/class/drm 实测），不是 2400 */
+ static const struct drm_display_mode nt36672c_z8_1080x2388_120hz = {
+ 	.name = "1080x2388@120",
+-	.clock = 262000,
++	.clock = 370456,
+ 	.hdisplay = 1080,
+-	.hsync_start = 1080 + 40,
+-	.hsync_end = 1080 + 40 + 8,
+-	.htotal = 1080 + 40 + 8 + 24,
++	.hsync_start = 1080 + 70,
++	.hsync_end = 1080 + 70 + 4,
++	.htotal = 1080 + 70 + 4 + 104,
+ 	.vdisplay = 2388,
+-	.vsync_start = 2388 + 20,
+-	.vsync_end = 2388 + 20 + 4,
+-	.vtotal = 2388 + 20 + 4 + 16,
++	.vsync_start = 2388 + 48,
++	.vsync_end = 2388 + 48 + 8,
++	.vtotal = 2388 + 48 + 8 + 10,
+ 	.flags = 0,
+ 	.type = DRM_MODE_TYPE_DRIVER | DRM_MODE_TYPE_PREFERRED,
+ };
+@@ -947,7 +947,8 @@ static const struct panel_desc nt36672c_z8_panel_desc = {
+ 	.width_mm = 74,
+ 	.height_mm = 165,
+ 	.mode_flags = MIPI_DSI_MODE_VIDEO | MIPI_DSI_MODE_VIDEO_SYNC_PULSE |
+-		      MIPI_DSI_MODE_LPM | MIPI_DSI_MODE_NO_EOT_PACKET,
++		      MIPI_DSI_MODE_LPM | MIPI_DSI_MODE_NO_EOT_PACKET |
++		      MIPI_DSI_CLOCK_NON_CONTINUOUS,
+ 	.format = MIPI_DSI_FMT_RGB888,
+ 	.lanes = 4,
+ 	.panel_name = "nt36672c z8 panel",
+@@ -963,8 +964,8 @@ static struct mtk_panel_params nt36672c_z8_ext_params = {
+ 	.is_cphy = 0,
+ 	.output_mode = MTK_PANEL_DSC_SINGLE_PORT,
+ 	.lcm_color_mode = MTK_DRM_COLOR_MODE_DISPLAY_P3,
+-	.physical_width_um = 68428,
+-	.physical_height_um = 151303,
++	.physical_width_um = 69680,
++	.physical_height_um = 153700,
+ 	.dsc_params = {
+ 		.enable = 1,
+ 		.ver = 17,
+@@ -981,16 +982,16 @@ static struct mtk_panel_params nt36672c_z8_ext_params = {
+ 		.slice_height = 12,
+ 		.slice_width = 540,
+ 		.chunk_size = 540,
+-		.xmit_delay = 512,
++		.xmit_delay = 170,
+ 		.dec_delay = 526,
+ 		.scale_value = 32,
+-		.increment_interval = 287,
++		.increment_interval = 67,
+ 		.decrement_interval = 7,
+ 		.line_bpg_offset = 12,
+ 		.nfl_bpg_offset = 2235,
+ 		.slice_bpg_offset = 2170,
+ 		.initial_offset = 6144,
+-		.final_offset = 4336,
++		.final_offset = 7072,
+ 		.flatness_minqp = 3,
+ 		.flatness_maxqp = 12,
+ 		.rc_model_size = 8192,
