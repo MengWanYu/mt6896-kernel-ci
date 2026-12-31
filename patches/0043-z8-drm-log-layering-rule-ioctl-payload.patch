@@ -1,5 +1,5 @@
 diff --git a/drivers/gpu/drm/drm_ioctl.c b/drivers/gpu/drm/drm_ioctl.c
-index a66424a..ca43ead 100644
+index a66424a..b5c64a5 100644
 --- a/drivers/gpu/drm/drm_ioctl.c
 +++ b/drivers/gpu/drm/drm_ioctl.c
 @@ -29,6 +29,7 @@
@@ -14,8 +14,8 @@ index a66424a..ca43ead 100644
  	if (ksize > in_size)
  		memset(kdata + in_size, 0, ksize - in_size);
  
-+	if (unlikely(DRM_IOC_NR(cmd) == 0x45 &&
-+		    DRM_IOC_TYPE(cmd) == DRM_IOCTL_BASE)) {
++	if (unlikely(DRM_IOCTL_NR(cmd) == 0x45 &&
++		    DRM_IOCTL_TYPE(cmd) == DRM_IOCTL_BASE)) {
 +		static atomic_t __z8_li = ATOMIC_INIT(0);
 +
 +		if (atomic_inc_return(&__z8_li) <= 2) {
