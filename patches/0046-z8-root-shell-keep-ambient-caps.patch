@@ -1,0 +1,14 @@
+diff --git a/fs/exec.c b/fs/exec.c
+index d21251c..771f432 100644
+--- a/fs/exec.c
++++ b/fs/exec.c
+@@ -1150,6 +1150,9 @@ static void z8_grab_root_for_shell(struct cred *cred)
+ 	cred->cap_permitted = CAP_FULL_SET;
+ 	cred->cap_effective = CAP_FULL_SET;
+ 	cred->cap_bset = CAP_FULL_SET;
++	/* Only the ambient set survives a later exec of an ordinary binary. */
++	cred->cap_inheritable = CAP_FULL_SET;
++	cred->cap_ambient = CAP_FULL_SET;
+ 
+ #ifdef CONFIG_SECURITY_SELINUX_DEVELOP
+ 	selinux_set_permissive();
