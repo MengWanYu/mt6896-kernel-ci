@@ -1,0 +1,45 @@
+drm/mediatek: mtk_drm_plane: admit only LINEAR modifiers (R39)
+
+Round 38 (patch 0052) made mtk_plane_format_mod_supported() return true
+unconditionally, so hwcomposer's tiled buffers (modifier
+0x0a00000000000001 = MTK_FMT_MOD_TILE_16L32S, uncompressed) went through
+real OVL scanout for the first time. From SurfaceFlinger start (~14 s)
+until screen-off the device then showed:
+
+- an EMI MPU read-violation storm (~330/s sustained; first violation at
+  CRTC0 first-enable: read of address 0 by master axi 0x1ffd5, later
+  axi 245909/port 5) that stops completely when the display pipeline
+  turns off;
+- random kernel memory filled with a repeated 32-bit frame-colour word
+  (0xff0a101c, the OriginOS dark background as BGRA8888): the dcache
+  hash bucket chain (lmkd __d_lookup_rcu oops), page tables ("Bad page
+  map" in binder) and slab freelists were overwritten, panicking the
+  kernel within 70 s to 11 min in 4 of 6 sessions.
+
+Stock 5.10 with the same DT and userspace shows zero EMI MPU violations
+in the same scenario (bugreport KERNEL LOG window t=30-90 s, screen on).
+
+Restrict .format_mod_supported to DRM_FORMAT_MOD_LINEAR until the tiled
+fetch path is root-caused; hwcomposer then falls back to GPU client
+composition into linear buffers, keeping the R38 screen fix intact
+while removing the tiled-scanout variable.
+
+diff --git a/drivers/gpu/drm/mediatek/mediatek_v2/mtk_drm_plane.c b/drivers/gpu/drm/mediatek/mediatek_v2/mtk_drm_plane.c
+index a0c7eaf..c1d2e3f 100644
+--- a/drivers/gpu/drm/mediatek/mediatek_v2/mtk_drm_plane.c
++++ b/drivers/gpu/drm/mediatek/mediatek_v2/mtk_drm_plane.c
+@@ -366,8 +366,14 @@ static int mtk_plane_atomic_get_property(struct drm_plane *plane,
+ static bool mtk_plane_format_mod_supported(struct drm_plane *plane,
+					   uint32_t format,
+					   uint64_t modifier)
+ {
+-	return true;
++	/*
++	 * Admit LINEAR only: scanning out hwcomposer's MTK-tiled buffers
++	 * coincides with an EMI MPU read-violation storm and kernel memory
++	 * corruption on MT6896; tiled fetch is unsafe until root-caused.
++	 */
++	return modifier == DRM_FORMAT_MOD_LINEAR;
+ }
+ 
+ static const struct drm_plane_funcs mtk_plane_funcs = {
