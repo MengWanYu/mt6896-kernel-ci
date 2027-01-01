@@ -9,6 +9,15 @@ PULL="${EXPdb_PULL:-$TOOLS/expdb_pull.py}"
 
 need() { command -v "$1" >/dev/null 2>&1 || { echo "!! 缺少命令 $1"; exit 9; }; }
 
+# 多设备时防止误操作：只要设了 Z8_SN，就让本脚本里所有 fastboot/adb 只认这一台。
+# 起因：2026-12-28 现场同时挂着 10AE4Y0MDE000BL（本项目）与 10AE742ZRF000HY（另一台），
+# 裸 `fastboot erase/boot` 会报 "more than one device" 或更糟——打到错的机器上。
+# 反过来，没设 Z8_SN 时行为完全不变（保持向后兼容）。
+if [ -n "${Z8_SN:-}" ]; then
+  export ANDROID_SERIAL="$Z8_SN"
+  echo "== 目标设备锁定：ANDROID_SERIAL=$ANDROID_SERIAL =="
+fi
+
 # run id -> release tag（每次构建一个不可变 tag）
 tag_for_run() { echo "z8-boot-$1"; }
 
