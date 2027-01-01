@@ -25,13 +25,12 @@ composition into linear buffers, keeping the R38 screen fix intact
 while removing the tiled-scanout variable.
 
 diff --git a/drivers/gpu/drm/mediatek/mediatek_v2/mtk_drm_plane.c b/drivers/gpu/drm/mediatek/mediatek_v2/mtk_drm_plane.c
-index a0c7eaf..c1d2e3f 100644
+index a0c7eaf..86edfaf 100644
 --- a/drivers/gpu/drm/mediatek/mediatek_v2/mtk_drm_plane.c
 +++ b/drivers/gpu/drm/mediatek/mediatek_v2/mtk_drm_plane.c
-@@ -366,8 +366,14 @@ static int mtk_plane_atomic_get_property(struct drm_plane *plane,
- static bool mtk_plane_format_mod_supported(struct drm_plane *plane,
-					   uint32_t format,
-					   uint64_t modifier)
+@@ -367,7 +367,12 @@ static bool mtk_plane_format_mod_supported(struct drm_plane *plane,
+ 					   uint32_t format,
+ 					   uint64_t modifier)
  {
 -	return true;
 +	/*
