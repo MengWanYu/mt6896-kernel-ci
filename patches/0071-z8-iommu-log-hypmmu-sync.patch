@@ -1,0 +1,35 @@
+From: z8-bringup <ci@local>
+Subject: [PATCH] iommu/mediatek: log first 3 high-IOVA hyp-mmu type2 translations
+
+Log lin_pa vs GenieZone mtee_iova_to_phys() on the first 3 mappings >= 0x3_0000_0000.
+---
+diff --git a/drivers/iommu/mtk_iommu.c b/drivers/iommu/mtk_iommu.c
+index 14a9c6e..215fe40 100644
+--- a/drivers/iommu/mtk_iommu.c
++++ b/drivers/iommu/mtk_iommu.c
+@@ -1798,9 +1798,25 @@ static int mtk_iommu_sync_map(struct iommu_domain *domain, unsigned long iova,
+ 		if (ret)
+ 			pr_warn("%s failed\n", __func__);
+ 	} else {
++		static int z8_hyp_logged;
++
+ 		ret = iova_secure_inv(iova, size, dom->tab_id);
+ 		if (ret)
+ 			pr_warn("%s failed\n", __func__);
++		if (z8_hyp_logged < 3 && iova >= 0x300000000ULL) {
++			u32 sr_info[2] = {0}, type[2] = {0}, lvl[2] = {0};
++			u64 hyp_pa[2] = {0};
++			phys_addr_t lin_pa = dom->iop ?
++				dom->iop->iova_to_phys(dom->iop, iova) : 0;
++
++			z8_hyp_logged++;
++			mtee_iova_to_phys(iova, dom->tab_id, sr_info, hyp_pa,
++					  type, lvl);
++			pr_info("Z8IOMMU: sync_map iova=0x%lx sz=0x%zx tab=%d ret=%d lin_pa=0x%llx hyp_pa=0x%llx type=%u lvl=%u\n",
++				iova, size, dom->tab_id, ret,
++				(u64)lin_pa, hyp_pa[NS_TAB],
++				type[NS_TAB], lvl[NS_TAB]);
++		}
+ 	}
+ 
+ 	mtk_iommu_tlb_flush_range_sync(iova, size, size, dom->data);

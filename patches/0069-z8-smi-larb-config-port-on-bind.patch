@@ -1,37 +1,35 @@
 From: z8-bringup <ci@local>
-Subject: [PATCH] memory: mtk-smi: configure LARB IOMMU ports on bind when already active
+Subject: [PATCH] memory: mtk-smi: restore F_MMU_EN on active init-power-on LARBs upon bind
 
-Hardware register audit on iQOO Z8 (MT6896) caught a race between
-mediatek,init-power-on and mtk-iommu component bind:
-
-  LARB0  (0x14021000, DISP0 left pipe):  0x380..0x398 = 0x0, 0x39c..0x3ac = 0x2, 0x3b8..0x3bc = 0x8
-  LARB20 (0x14421000, DISP1 right pipe): 0x380..0x398 = 0x1, 0x39c..0x3ac = 0x3, 0x3b8..0x3bc = 0x9
-
-LARB0 is powered on during probe (init-power-on) BEFORE mtk-iommu binds it,
-so its initial mtk_smi_larb_resume() runs with larb->mmu == NULL and skips
-programming F_MMU_EN | BANK_SEL(...) into SMI_LARB_NONSEC_CON(i). When
-mtk-iommu later binds LARB0 at ~2.14s, mtk_smi_larb_bind() populates
-larb->mmu and larb->bank and returns 0 without calling config_port(), and
-because LARB0 is already RPM_ACTIVE, mtk_smi_larb_resume() never runs again.
-As a result, DISP0 OVL engines bypass IOMMU and read IOVA 0xFA000000 as a
-raw physical address.
-
-Fix: in mtk_smi_larb_bind(), if the LARB is already pm_runtime_active(dev),
-immediately invoke larb->larb_gen->config_port(dev) so F_MMU_EN and BANK_SEL
-are programmed into all active ports.
-
+On MT6895/MT6896, mt6895_data_disp sets SKIP_CFG_PORT assuming hardware reset
+default F_MMU_EN=1 (true for LARB20/21). LK clears F_MMU_EN=0 on LARB0/1 for
+boot logo, and init-power-on prevents them from power-cycling.
+Restore F_MMU_EN on active LARBs when *(larb->mmu)==0 upon mtk_smi_larb_bind().
 ---
 diff --git a/drivers/memory/mtk-smi.c b/drivers/memory/mtk-smi.c
+index 5591b4d..eabcea6 100644
 --- a/drivers/memory/mtk-smi.c
 +++ b/drivers/memory/mtk-smi.c
-@@ -582,6 +582,11 @@ mtk_smi_larb_bind(struct device *dev, struct device *master, void *data)
+@@ -582,6 +582,23 @@ mtk_smi_larb_bind(struct device *dev, struct device *master, void *data)
  					"[SMI]larb%d bind ptr_mmu:%p val_mmu_32:0x%x bit32:%u\n",
  					i, larb->mmu, *((unsigned int *)(larb->mmu)),
  					larb->bank[i]);
-+			if (pm_runtime_active(dev) && larb->larb_gen &&
-+			    larb->larb_gen->config_port) {
-+				dev_info(dev, "z8: larb%d already active on bind, configuring IOMMU ports\n", i);
-+				larb->larb_gen->config_port(dev);
++			if (pm_runtime_active(dev)) {
++				if (larb->larb_gen && larb->larb_gen->config_port)
++					larb->larb_gen->config_port(dev);
++				if (!*(larb->mmu) && larb->larb_gen &&
++				    !(BIT(i) & larb->larb_gen->larb_direct_to_common_mask)) {
++					int j, nr = larb->larb_gen->port_in_larb_gen2[i];
++
++					for (j = 0; j < nr; j++) {
++						u32 r = readl_relaxed(larb->base +
++								      SMI_LARB_NONSEC_CON(j));
++						writel(r | F_MMU_EN,
++						       larb->base + SMI_LARB_NONSEC_CON(j));
++					}
++					dev_info(dev, "[SMI]larb%u active on bind: restored F_MMU_EN on %d ports\n",
++						 i, nr);
++				}
 +			}
  			return 0;
  		}
