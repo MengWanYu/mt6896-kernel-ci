@@ -1,0 +1,94 @@
+From: z8-bringup <ci@local>
+Subject: [PATCH] drm/mediatek: mtk_drm_plane: reject ARM AFBC modifiers, keep LINEAR and MTK premultiplied
+
+Device state (Issue #21, round 66): the panel is powered and the pipeline runs
+(mutex ~247 Hz, rdma ~371 Hz, dsi ~124 Hz, RDMA underflow bit clear), the image
+reaches the panel, and the screen shows real content -- but heavily garbled.
+
+The cause is visible in SurfaceFlinger's own dump.  Every real layer reports a
+compressed buffer:
+
+    VRI[Launcher]#0    1080x2388  req fmt:1  fourcc/mod:875708993/576460752303423602  compressed: true
+    VRI[StatusBar]#1   1080x114   ...                                              compressed: true
+    VRI[HiBoard]#0     1080x2388  ...                                              compressed: true
+    screenshot         1080x54    fourcc/mod:875708993/0                           compressed: false
+
+576460752303423602 is 0x0800000000000072, an ARM AFBC modifier.  The only linear
+buffer in the dump is the screenshot (modifier 0).  On the display side the OVL
+layers are programmed as planar RGBA8888 (CON = 0x010021ff, CLRFMT=RGBA8888,
+BYTE_SWAP set), i.e. the compressed buffer is being read as linear pixels.
+
+SF only allocates compressed buffers because the driver advertises support for
+those modifiers.  Patch 0052 made mtk_plane_format_mod_supported() return true
+unconditionally, so it claims support for anything.
+
+This patch replaces 0052 and narrows the answer to what the pipe can actually
+consume:
+
+  * DRM_FORMAT_MOD_LINEAR            -> accepted
+  * MTK premultiplied 0x0a00000000000001 -> accepted (0052 notes HWC submits
+    with it; rejecting it previously failed whole commits and disabled all OVL
+    layers)
+  * everything else, ARM AFBC included -> rejected
+
+It also keeps 0052's DRM_FORMAT_XBGR2101010 entry in formats[] so the format
+list still matches mtk_disp_ovl.c.  0052 is deleted in the same commit; its file
+also carried 48 stray CR bytes, which is why it could not be applied locally for
+verification.
+
+One variable: which modifiers the plane claims to support.
+
+---
+diff --git a/drivers/gpu/drm/mediatek/mediatek_v2/mtk_drm_plane.c b/drivers/gpu/drm/mediatek/mediatek_v2/mtk_drm_plane.c
+--- a/drivers/gpu/drm/mediatek/mediatek_v2/mtk_drm_plane.c
++++ b/drivers/gpu/drm/mediatek/mediatek_v2/mtk_drm_plane.c
+@@ -33,6 +33,7 @@
+ 	DRM_FORMAT_BGR888,   DRM_FORMAT_RGB888,   DRM_FORMAT_BGR565,
+ 	DRM_FORMAT_RGB565,   DRM_FORMAT_YUYV,     DRM_FORMAT_YVYU,
+ 	DRM_FORMAT_UYVY,     DRM_FORMAT_VYUY,     DRM_FORMAT_ABGR2101010,
++	DRM_FORMAT_XBGR2101010,
+ 	DRM_FORMAT_ABGR16161616F,
+ 	DRM_FORMAT_RGB332, // for skip_update
+ 	DRM_FORMAT_P010,
+@@ -362,6 +363,33 @@
+ 	return -EINVAL;
+ }
+ 
++/*
++ * z8: 只接受线性布局与 MTK 自己的 premultiplied 修饰符，拒绝 ARM AFBC。
++ *
++ * 实测（Issue #21 第 66 轮）：SurfaceFlinger 给每个真实图层都分配了压缩缓冲
++ * （dumpsys 里 compressed: true，modifier 576460752303423602 =
++ *  0x0800000000000072，属 ARM AFBC 家族），而 OVL 侧按线性像素解读
++ * （CON 里 CLRFMT=RGBA8888、BYTE_SWAP 置位），结果就是"有画面但花屏"。
++ * 此前 0052 无条件 return true，等于对 SF 宣称任何修饰符都支持。
++ *
++ * 保留 MTK premultiplied：0052 的注释说明 HWC 会带这个修饰符提交，
++ * 拒绝它会让整条提交失败、OVL 图层全关（曾经的彻底黑屏）。
++ * 另外补上 DRM_FORMAT_XBGR2101010，与 mtk_disp_ovl.c 的格式表一致。
++ */
++#define MTK_FMT_PREMULTIPLIED 0x0a00000000000001ULL
++
++static bool mtk_plane_format_mod_supported(struct drm_plane *plane,
++					   uint32_t format,
++					   uint64_t modifier)
++{
++	if (modifier == DRM_FORMAT_MOD_LINEAR)
++		return true;
++	if (modifier == MTK_FMT_PREMULTIPLIED)
++		return true;
++
++	return false;
++}
++
+ static const struct drm_plane_funcs mtk_plane_funcs = {
+ 	.update_plane = drm_atomic_helper_update_plane,
+ 	.disable_plane = drm_atomic_helper_disable_plane,
+@@ -371,6 +399,7 @@
+ 	.atomic_destroy_state = mtk_drm_plane_destroy_state,
+ 	.atomic_set_property = mtk_plane_atomic_set_property,
+ 	.atomic_get_property = mtk_plane_atomic_get_property,
++	.format_mod_supported = mtk_plane_format_mod_supported,
+ };
+ 
+ static int mtk_plane_atomic_check(struct drm_plane *plane,
