@@ -1,0 +1,60 @@
+From: z8-bringup <ci@local>
+Subject: [PATCH] drm/panel: nt36672e: resolve the panel rails lazily in power_on, not in probe
+
+Device state (Issue #21, round 59): patch 0057 resolved neither rail in probe:
+
+    z8: vddi rail mt6368_vrf18_aif -> -19
+    z8: vddr rail mt6368_vrf13_aif -> -19
+
+-19 is -ENODEV.  The name is NOT the problem: /sys/class/regulator/regulator.55/name
+and regulator.56/name are exactly "mt6368_vrf13_aif" and "mt6368_vrf18_aif", i.e.
+the same strings, and regulator_lookup_by_name() matches on rdev_get_name().
+
+What is left is ordering.  The panel probes at 0.581 s; the MT6368 regulator
+driver registers its regulators as an SPMI child, and at that moment the
+name lookup finds nothing.  The rails are present by the time userspace runs
+(regulator_summary lists both), so a lookup performed later would succeed.
+
+This patch resolves the rails the first time nt36672e_power_on() runs (tens of
+seconds after boot, when the display is actually prepared) instead of at probe
+time, guarded by a rails_tried flag so it happens once.  The probe-time lookup
+from 0058 is left in place: it costs nothing and still logs the early result.
+
+One variable only: when the lookup happens.  Names, sequencing (0056), the
+enable/disable symmetry (0057) and everything else are unchanged.
+
+---
+diff --git a/drivers/gpu/drm/panel/panel-novatek-nt36672e.c b/drivers/gpu/drm/panel/panel-novatek-nt36672e.c
+--- a/drivers/gpu/drm/panel/panel-novatek-nt36672e.c
++++ b/drivers/gpu/drm/panel/panel-novatek-nt36672e.c
+@@ -58,6 +58,7 @@
+ 	 */
+ 	struct regulator *vddi_rail;
+ 	struct regulator *vddr_rail;
++	bool rails_tried;
+ 	struct regulator_bulk_data supplies[3];
+ 	const struct panel_desc *desc;
+ };
+@@ -848,6 +849,22 @@
+ 	}
+ 
+ 	/*
++	 * z8: probe 发生在 0.58s，那时 MT6368 的 regulator 可能还没注册（实测 0057
++	 * 在 probe 里按名字取直接拿到 -ENODEV，而运行时 /sys/class/regulator 里
++	 * regulator.55/56 的 name 正是 mt6368_vrf13_aif / mt6368_vrf18_aif）。
++	 * 所以把解析推迟到第一次 power_on（几十秒后 regulator 必然就绪），只试一次。
++	 */
++	if (!ctx->rails_tried) {
++		ctx->rails_tried = true;
++		if (!ctx->vddi_rail)
++			ctx->vddi_rail = z8_try_rail(&dsi->dev,
++				z8_rail_name(&dsi->dev, "vddi-supply", "VRF18_AIF"), "VRF18_AIF");
++		if (!ctx->vddr_rail)
++			ctx->vddr_rail = z8_try_rail(&dsi->dev,
++				z8_rail_name(&dsi->dev, "vddr-supply", "VRF13_AIF"), "VRF13_AIF");
++	}
++
++	/*
+ 	 * z8: bulk_enable 打的是 dummy，这里按名字把真实 rail 打开（框架路径，
+ 	 * 引用计数正确，不直接点 PMIC 寄存器）。顺序按 vivo_panel_power_on：
+ 	 * vddi -> 3000us -> vddr -> 3000us。
