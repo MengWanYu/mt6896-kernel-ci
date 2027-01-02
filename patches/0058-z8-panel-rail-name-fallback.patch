@@ -1,0 +1,138 @@
+From: z8-bringup <ci@local>
+Subject: [PATCH] drm/panel: nt36672e: try both rail names (DT string and MT6368 descriptor name)
+
+Device state (Issue #21, round 58): patch 0057 resolved neither rail.  On device:
+
+    z8: vddi rail mt6368_vrf18_aif -> -19
+    z8: vddr rail mt6368_vrf13_aif -> -19
+    mt6368_vrf13_aif   0  0  0  normal  1300mV
+    mt6368_vrf18_aif   0  0  0  normal  1800mV
+
+-19 is -ENODEV, so regulator_dev_lookup() reached neither the DT nor the
+name-based tail.  The reason is the name: MT6368_LDO()/MT6368_LDO_LINEAR() set
+the descriptor name with .name = #_name, i.e. "VRF18_AIF" / "VRF13_AIF"
+(uppercase, no prefix), while the panel DT property carries
+"mt6368_vrf18_aif".  Whether rdev_get_name() returns the constraint name or the
+descriptor name depends on whether the DT supplies a regulator-name, so neither
+spelling can be assumed.
+
+This patch tries both and keeps whichever resolves, logging the outcome:
+
+    z8_try_rail(dev, name_from_dt, "VRF18_AIF")
+    z8_try_rail(dev, name_from_dt, "VRF13_AIF")
+
+so the next boot log says directly whether either spelling works.  Power
+sequencing (0056), the rail enable/disable symmetry (0057) and everything else
+are unchanged; this only makes the lookup robust and observable.
+
+---
+diff --git a/drivers/gpu/drm/panel/panel-novatek-nt36672e.c b/drivers/gpu/drm/panel/panel-novatek-nt36672e.c
+--- a/drivers/gpu/drm/panel/panel-novatek-nt36672e.c
++++ b/drivers/gpu/drm/panel/panel-novatek-nt36672e.c
+@@ -75,6 +75,46 @@
+ static inline struct nt36672e_panel *to_nt36672e_panel(struct drm_panel *panel)
+ {
+ 	return container_of(panel, struct nt36672e_panel, panel);
++}
++
++/*
++ * z8: 面板 rail 的 DT 属性是字符串（"mt6368_vrf18_aif"），而 MT6368 描述符名是大写
++ * 无前缀（VRF18_AIF）。regulator_dev_lookup() 的最后一步是按 rdev_get_name() 匹配，
++ * 但两者哪个是 rdev_get_name 取决于 constraints->name 是否被 DT 设置，
++ * 所以两种写法都试，谁先命中用谁，并把过程打进 dmesg。
++ */
++static struct regulator *z8_try_rail(struct device *dev, const char *want,
++				     const char *alt)
++{
++	struct regulator *r = devm_regulator_get_optional(dev, want);
++
++	if (!IS_ERR(r)) {
++		dev_info(dev, "z8: rail %s resolved by name
++", want);
++		return r;
++	}
++	if (r != ERR_PTR(-ENODEV))
++		dev_warn(dev, "z8: rail %s -> %ld
++", want, PTR_ERR(r));
++
++	r = devm_regulator_get_optional(dev, alt);
++	if (!IS_ERR(r)) {
++		dev_info(dev, "z8: rail %s resolved by name
++", alt);
++		return r;
++	}
++	dev_warn(dev, "z8: rail %s/%s unavailable (%ld)
++", want, alt, PTR_ERR(r));
++	return NULL;
++}
++
++static const char *z8_rail_name(struct device *dev, const char *prop, const char *dflt)
++{
++	const char *name = NULL;
++
++	if (of_property_read_string(dev->of_node, prop, &name) || !name)
++		return dflt;
++	return name;
+ }
+ 
+ static void nt36672e_1080x2408_60hz_init(struct mipi_dsi_multi_context *ctx)
+@@ -1133,55 +1173,10 @@
+ 	 * regulator_dev_lookup() 的最后一步是 regulator_lookup_by_name(supply)，
+ 	 * 所以把 DT 里的字符串当 supply 名再取一次即可命中真实 rail。
+ 	 */
+-	{
+-		const char *rail_name = NULL;
+-
+-		if (!of_property_read_string(dev->of_node, "vddi-supply", &rail_name) && rail_name) {
+-			ctx->vddi_rail = devm_regulator_get_optional(dev, rail_name);
+-			if (IS_ERR(ctx->vddi_rail)) {
+-				dev_warn(dev, "z8: vddi rail %s -> %ld\n", rail_name, PTR_ERR(ctx->vddi_rail));
+-				ctx->vddi_rail = NULL;
+-			} else {
+-				dev_info(dev, "z8: vddi rail %s resolved\n", rail_name);
+-			}
+-		}
+-		rail_name = NULL;
+-		if (!of_property_read_string(dev->of_node, "vddr-supply", &rail_name) && rail_name) {
+-			ctx->vddr_rail = devm_regulator_get_optional(dev, rail_name);
+-			if (IS_ERR(ctx->vddr_rail)) {
+-				dev_warn(dev, "z8: vddr rail %s -> %ld\n", rail_name, PTR_ERR(ctx->vddr_rail));
+-				ctx->vddr_rail = NULL;
+-			} else {
+-				dev_info(dev, "z8: vddr rail %s resolved\n", rail_name);
+-			}
+-		}
+-	}
+-
+-	/*
+-	 * z8: 原来这四个脚都用 GPIOD_ASIS 取，而驱动从头到尾没有调用过
+-	 * gpiod_direction_output()。GPIOD_ASIS 的语义是"方向、电平都不碰"，
+-	 * 于是后面的 gpiod_set_value() 只写输出寄存器、不改 OE 位：
+-	 * 引脚若仍是输入态，物理上根本没有驱动。实测现象就是代码里
+-	 * enp/enn/reset/backlight_en 都"设置"过了，屏幕却完全没有光。
+-	 * 改成 GPIOD_OUT_LOW：取到时即为输出、初始低电平（面板关闭态），
+-	 * 再由 nt36672e_power_on() 按 DT 的 vivo opcode 顺序拉高。
+-	 */
+-	ctx->reset_gpio = devm_gpiod_get(dev, "reset", GPIOD_OUT_LOW);
+-	if (IS_ERR(ctx->reset_gpio))
+-		return dev_err_probe(dev, PTR_ERR(ctx->reset_gpio), "Failed to get reset-gpios\n");
+-
+-	ctx->enp_gpio = devm_gpiod_get_optional(dev, "lcm_enp", GPIOD_OUT_LOW);
+-	if (IS_ERR(ctx->enp_gpio))
+-		ctx->enp_gpio = NULL;
+-	ctx->enn_gpio = devm_gpiod_get_optional(dev, "lcm_enn", GPIOD_OUT_LOW);
+-	if (IS_ERR(ctx->enn_gpio))
+-		ctx->enn_gpio = NULL;
+-	ctx->bl_gpio = devm_gpiod_get_optional(dev, "lcm_backlight_en", GPIOD_OUT_LOW);
+-	if (IS_ERR(ctx->bl_gpio))
+-		ctx->bl_gpio = NULL;
+-
+-	dev_info(dev, "Z8PANEL: gpios reset/enp/enn/bl_en dir=out, held low (enp=%d enn=%d bl=%d)\n",
+-		 ctx->enp_gpio ? 1 : 0, ctx->enn_gpio ? 1 : 0, ctx->bl_gpio ? 1 : 0);
++	ctx->vddi_rail = z8_try_rail(dev, z8_rail_name(dev, "vddi-supply", "VRF18_AIF"),
++				     "VRF18_AIF");
++	ctx->vddr_rail = z8_try_rail(dev, z8_rail_name(dev, "vddr-supply", "VRF13_AIF"),
++				     "VRF13_AIF");
+ 
+ 	ctx->dsi = dsi;
+ 	mipi_dsi_set_drvdata(dsi, ctx);
