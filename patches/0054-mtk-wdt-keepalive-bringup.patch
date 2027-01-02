@@ -23,14 +23,22 @@ Gate it behind a module parameter so real hangs can still be reproduced:
     mtk_wdt.z8_keepalive=0
 
 ---
- drivers/watchdog/mtk_wdt.c | 40 +++++++++++++++++++++++++++
- 1 file changed, 40 insertion(s)
+ drivers/watchdog/mtk_wdt.c | 41 +++++++++++++++++++++++++++
+ 1 file changed, 41 insertion(s)
 
 diff --git a/drivers/watchdog/mtk_wdt.c b/drivers/watchdog/mtk_wdt.c
-index 69ae658..72d8eab 100644
+index 69ae658..1182f77 100644
 --- a/drivers/watchdog/mtk_wdt.c
 +++ b/drivers/watchdog/mtk_wdt.c
-@@ -408,6 +408,33 @@ static int __init mtk_wdt_early_disarm(void)
+@@ -27,6 +27,7 @@
+ #include <linux/moduleparam.h>
+ #include <linux/of.h>
+ #include <linux/platform_device.h>
++#include <linux/workqueue.h>
+ #include <linux/reset-controller.h>
+ #include <linux/types.h>
+ #include <linux/watchdog.h>
+@@ -408,6 +409,33 @@ static int __init mtk_wdt_early_disarm(void)
  }
  late_initcall(mtk_wdt_early_disarm);
  
@@ -64,7 +72,7 @@ index 69ae658..72d8eab 100644
  static int mtk_wdt_probe(struct platform_device *pdev)
  {
  	struct device *dev = &pdev->dev;
-@@ -478,6 +505,19 @@ static int mtk_wdt_probe(struct platform_device *pdev)
+@@ -478,6 +506,19 @@ static int mtk_wdt_probe(struct platform_device *pdev)
  				 mtk_wdt->wdt_dev.timeout);
  	}
  
