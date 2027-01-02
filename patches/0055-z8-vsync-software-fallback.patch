@@ -29,14 +29,14 @@ Gated by a module parameter for A/B:
 Log markers: "Z8VSYNC: software vsync fallback started/stopped".
 
 ---
- drivers/gpu/drm/mediatek/mediatek_v2/mtk_drm_crtc.c | 50 +++++++++++++++++++++
+ drivers/gpu/drm/mediatek/mediatek_v2/mtk_drm_crtc.c | 53 +
  1 file changed, 50 insertions(+)
 
 diff --git a/drivers/gpu/drm/mediatek/mediatek_v2/mtk_drm_crtc.c b/drivers/gpu/drm/mediatek/mediatek_v2/mtk_drm_crtc.c
-index eea16c1..3c228b2 100644
+index e0a2f16..d1e0c25 100644
 --- a/drivers/gpu/drm/mediatek/mediatek_v2/mtk_drm_crtc.c
 +++ b/drivers/gpu/drm/mediatek/mediatek_v2/mtk_drm_crtc.c
-@@ -115,6 +115,52 @@ module_param(debug_trigger_loop, int, 0644);
+@@ -115,6 +115,55 @@ module_param(debug_trigger_loop, int, 0644);
  
  #ifdef CONFIG_MI_DISP_FOD_SYNC
  #include "mi_disp/mi_drm_crtc.h"
@@ -49,7 +49,7 @@ index eea16c1..3c228b2 100644
 + *
 + * 现状（见 Issue #21）：硬件侧 EOF/vblank 不送达时，HWC 的 drmWaitVBlank 恒失败
 + * （logcat: "failed to waitNextVsync: -1"），于是它不再提交帧，管线永远静止、
-+ * 屏幕全黑。这里在 CRTC enable 之后起一个按面板刷新率（默认 120 Hz）的软 vsync，
++ * 屏幕全黑。这里在 CRTC enable 之后起一个按面板刷新率（默认 8 ms ≈ 120 Hz）的软 vsync，
 + * 让 SurfaceFlinger/HWC 能继续推进；硬件 vsync 恢复后它只是多余的 tick，不影响正确性。
 + *
 + * 用 mediatek_drm.z8_vsync_fallback=0 可关闭，便于对照。
@@ -63,9 +63,11 @@ index eea16c1..3c228b2 100644
 +
 +static void z8_vsync_tick(struct work_struct *work)
 +{
-+	if (!z8_vsync_crtc)
++	struct drm_crtc *crtc = z8_vsync_crtc;
++
++	if (!crtc)
 +		return;
-+	drm_crtc_handle_vblank(z8_vsync_crtc);
++	drm_crtc_handle_vblank(crtc);
 +	schedule_delayed_work(&z8_vsync_work, msecs_to_jiffies(Z8_VSYNC_PERIOD_MS));
 +}
 +
@@ -86,10 +88,11 @@ index eea16c1..3c228b2 100644
 +	cancel_delayed_work_sync(&z8_vsync_work);
 +	pr_info("Z8VSYNC: software vsync fallback stopped\n");
 +}
++
  #endif
  
  int profile_trig = 1;
-@@ -18357,6 +18403,7 @@ void mtk_drm_crtc_enable(struct drm_crtc *crtc, bool need_report_bw)
+@@ -18357,6 +18406,7 @@ void mtk_drm_crtc_enable(struct drm_crtc *crtc, bool need_report_bw)
  
  	/* 12. set vblank*/
  	drm_crtc_vblank_on(crtc);
@@ -97,15 +100,15 @@ index eea16c1..3c228b2 100644
  
  	/* 13. enable ESD check */
  	if (mtk_drm_lcm_is_connect(mtk_crtc))
-@@ -19543,6 +19590,7 @@ void mtk_drm_crtc_first_enable(struct drm_crtc *crtc)
+@@ -19545,6 +19595,7 @@ void mtk_drm_crtc_first_enable(struct drm_crtc *crtc)
  
  	/* 7. set vblank*/
  	drm_crtc_vblank_on(crtc);
 +	z8_vsync_fallback_start(crtc);
+ 	pr_warn("Z8DIAG: first_enable crtc%u vblank_on ok\n", crtc_id);
  
  	/* 8. enable fake vsync if necessary */
- 	mtk_drm_fake_vsync_switch(crtc, true);
-@@ -19648,6 +19696,7 @@ void mtk_drm_crtc_disable(struct drm_crtc *crtc, bool need_wait)
+@@ -19651,6 +19702,7 @@ void mtk_drm_crtc_disable(struct drm_crtc *crtc, bool need_wait)
  	}
  	/* 7. disable vblank */
  	drm_crtc_vblank_off(crtc);
@@ -113,7 +116,7 @@ index eea16c1..3c228b2 100644
  
  #ifndef DRM_CMDQ_DISABLE
  	/* 8. power off cmdq client */
-@@ -19785,6 +19834,7 @@ void mtk_drm_crtc_suspend(struct drm_crtc *crtc)
+@@ -19788,6 +19840,7 @@ void mtk_drm_crtc_suspend(struct drm_crtc *crtc)
  	if (disp_helper_get_stage() == DISP_HELPER_STAGE_BRING_UP) {
  		DDPMSG("%s force return for bringup\n", __func__);
  		drm_crtc_vblank_off(crtc);
