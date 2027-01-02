@@ -1,0 +1,66 @@
+diff --git a/drivers/input/touchscreen/NVT36672C/nt36xxx.c b/drivers/input/touchscreen/NVT36672C/nt36xxx.c
+--- a/drivers/input/touchscreen/NVT36672C/nt36xxx.c
++++ b/drivers/input/touchscreen/NVT36672C/nt36xxx.c
+@@ -1042,6 +1042,18 @@
+ 	int32_t ret = 0;
+ 	uint32_t temp_val;
+ 
++	/* 厂商 DTB 把触摸参数放在 SPI 从设备的子节点里：
++	 *   vts_device@0 (compatible "vivo,ts-spi")
++	 *     -> nt36672 (compatible "novatek,NVT-ts-spi-v2")
++	 * SPI 核心只为父节点建 spi_device，因此参数必须从子节点取。
++	 * 引用由父节点持有，这里只借用，赋值后立即归还。
++	 */
++	temp = of_get_child_by_name(np, "nt36672");
++	if (temp) {
++		np = temp;
++		of_node_put(temp);
++	}
++
+ #if NVT_TOUCH_SUPPORT_HW_RST
+ 	ts->reset_gpio = of_get_named_gpio(np, "novatek,reset-gpio", 0);
+ 	NVT_LOG("novatek,reset-gpio=%d\n", ts->reset_gpio);
+@@ -1068,8 +1080,13 @@
+ 
+ 	ret = of_property_read_u32(np, "novatek,config-array-size", &ts->config_array_size);
+ 	if (ret) {
+-		NVT_ERR("Unable to get array size\n");
+-		return ret;
++		/* 厂商 DTB 没有这个属性。没有 config array 照样能工作：
++		 * nvt_get_panel_type() 会回退到默认 fw。
++		 * 原代码在这里直接 return，等于把整机触摸判死。
++		 */
++		NVT_LOG("no novatek,config-array-size, single default fw\n");
++		ts->config_array_size = 0;
++		ret = 0;
+ 	} else {
+ 		NVT_LOG("config-array-size: %u\n", ts->config_array_size);
+ 	}
+@@ -2650,12 +2667,15 @@
+ 	memcpy(&ts->spi_ctrl, &spi_ctrdata, sizeof(struct mtk_chip_config));
+ 	ts->client->controller_data = (void *)&ts->spi_ctrl;
+ #endif
+-	ts->ts_workqueue = create_singlethread_workqueue("nvt_wq");
++	/* create_singlethread_workqueue() 已在 7.3 移除，等价写法是
++	 * alloc_ordered_workqueue(name, 0)：unbound + max_active=1。
++	 */
++	ts->ts_workqueue = alloc_ordered_workqueue("nvt_wq", 0);
+ 	if (!ts->ts_workqueue) {
+ 		NVT_ERR("create nvt workqueue fail");
+ 	}
+ 
+-	ts->selftest_wq = create_singlethread_workqueue("selftest_wq");
++	ts->selftest_wq = alloc_ordered_workqueue("selftest_wq", 0);
+ 	if (!ts->selftest_wq) {
+ 		ret = -ENOMEM;
+ 		goto err_create_nvt_selftest_wq;
+@@ -3507,6 +3527,9 @@
+ 
+ static struct of_device_id nvt_match_table[] = {
+ 	{ .compatible = "novatek,NVT-ts-spi",},
++	/* Z8(PD2314) 厂商 DTB 里 SPI 从设备是 vivo,ts-spi，参数子节点是 v2 */
++	{ .compatible = "vivo,ts-spi",},
++	{ .compatible = "novatek,NVT-ts-spi-v2",},
+ 	{ },
+ };
+ 
