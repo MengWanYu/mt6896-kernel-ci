@@ -1,0 +1,145 @@
+From: z8-bringup <ci@local>
+Subject: [PATCH] drm/panel: nt36672e: make the panel GPIOs real outputs (GPIOD_ASIS left them undriven)
+
+Device state (Issue #21, rounds 50-52): the panel is electrically never powered on,
+even though the code that "should" do it already exists since patches/0001.
+
+patches/0001 already added enp_gpio / enn_gpio / bl_gpio and calls
+gpiod_set_value() on them in nt36672e_power_on()/power_off(), and it already
+normalises ERR_PTR to NULL.  So the sequence was believed to be in place.
+
+The defect: all four descriptors - reset, lcm_enp (GPIO 11), lcm_enn (GPIO 10)
+and lcm_backlight_en (GPIO 212) - are requested with GPIOD_ASIS, and the driver
+never calls gpiod_direction_output() anywhere.
+
+GPIOD_ASIS means "do not touch the direction or the value".  gpiod_set_value()
+only writes the output register; it does not set the output-enable bit.  With the
+pads still in whatever direction the bootloader left them, the writes have no
+electrical effect at all - which is exactly the observed symptom: every step is
+"executed" in code, and the panel emits no light.
+
+Meanwhile DSI runs (DSI_BUSY=1, SYNC_PULSE video mode, PSCTRL width 1080),
+HWC composes real frames (screencap mean luminance 166.87, 100% non-black), and
+RDMA0 underflows on every frame (2548 times, 8.4 ms apart = 120 Hz) because
+nothing consumes the pixels.
+
+This patch:
+  1. requests reset / lcm_enp / lcm_enn / lcm_backlight_en with GPIOD_OUT_LOW,
+     so the pads become outputs held low (panel off) at probe time;
+  2. reorders nt36672e_power_on() to follow the DT vivo_panel_power_on opcode
+     literally: regulators -> 3 ms -> enp high -> 0.3 ms -> enn high -> 3 ms,
+     then the vivo_panel_reset timing: reset low 0.5 ms -> high 5 ms -> 12 ms;
+  3. moves the backlight enable out of power_on() into nt36672e_on(), right after
+     display-on + 100 ms, matching vivo_bkg_en_high (delay 100 -> bl high -> 5 ms);
+  4. adds one dev_info() per stage so the next boot log says directly which step ran.
+
+One variable only: GPIO direction plus the order/timing of the existing steps.
+Regulators, DSI timings, RDMA and patch 0055 are untouched.
+
+---
+diff --git a/drivers/gpu/drm/panel/panel-novatek-nt36672e.c b/drivers/gpu/drm/panel/panel-novatek-nt36672e.c
+--- a/drivers/gpu/drm/panel/panel-novatek-nt36672e.c
++++ b/drivers/gpu/drm/panel/panel-novatek-nt36672e.c
+@@ -785,30 +785,32 @@
+ 	struct mipi_dsi_device *dsi = ctx->dsi;
+ 	int ret;
+ 
+-	/* MTK 风格上电：先 ENN/ENP，再 reset 脉冲，最后背光使能 */
+-	gpiod_set_value(ctx->enn_gpio, 1);
+-	gpiod_set_value(ctx->enp_gpio, 1);
+-	usleep_range(2000, 3000);
+-
++	/*
++	 * z8: 顺序按 DT 的 vivo_panel_power_on 字面语义：
++	 *   regulator(vddi/vddr) -> delay 3000 -> enp high -> delay 300
++	 *   -> enn high -> delay 3000
++	 * reset 按 vivo_panel_reset：low(500) -> high(5000) -> delay 12000
++	 * 背光使能挪到 nt36672e_on() 里 display on 之后（对应 vivo_bkg_en_high）。
++	 */
+ 	ret = regulator_bulk_enable(ARRAY_SIZE(ctx->supplies), ctx->supplies);
+ 	if (ret < 0) {
+ 		dev_err(&dsi->dev, "regulator bulk enable failed: %d\n", ret);
+ 		return ret;
+ 	}
+-
+-	/*
+-	 * Reset sequence of nt36672e panel requires the panel to be out of reset
+-	 * for 10ms, followed by being held in reset for 10ms and then out again.
+-	 */
++	usleep_range(3000, 3200);
++
++	gpiod_set_value(ctx->enp_gpio, 1);
++	usleep_range(300, 400);
++	gpiod_set_value(ctx->enn_gpio, 1);
++	usleep_range(3000, 3200);
++	dev_info(&dsi->dev, "Z8PANEL: enp/enn high\n");
++
++	gpiod_set_value(ctx->reset_gpio, 0);
++	usleep_range(500, 600);
+ 	gpiod_set_value(ctx->reset_gpio, 1);
+-	usleep_range(10000, 20000);
+-	gpiod_set_value(ctx->reset_gpio, 0);
+-	usleep_range(10000, 20000);
+-	gpiod_set_value(ctx->reset_gpio, 1);
+-	usleep_range(10000, 20000);
+-
+-	gpiod_set_value(ctx->bl_gpio, 1);
+-	usleep_range(2000, 3000);
++	usleep_range(5000, 5100);
++	usleep_range(12000, 12100);
++	dev_info(&dsi->dev, "Z8PANEL: reset released\n");
+ 
+ 	return 0;
+ }
+@@ -846,6 +848,15 @@
+ 	mipi_dsi_dcs_set_display_on_multi(&ctx);
+ 
+ 	mipi_dsi_msleep(&ctx, 100);
++
++	/*
++	 * z8: 对应 DT 的 vivo_bkg_en_high：delay 100 -> gpio high
++	 * lcm_backlight_en -> delay 5000。放在 display on 之后，
++	 * 避免面板还没初始化完就把背光打开。
++	 */
++	gpiod_set_value(nt36672e->bl_gpio, 1);
++	usleep_range(5000, 5100);
++	dev_info(&nt36672e->dsi->dev, "Z8PANEL: bl_en high\n");
+ 
+ 	return ctx.accum_err;
+ }
+@@ -1084,19 +1095,31 @@
+ 	if (ret < 0)
+ 		dev_warn(dev, "no standard regulators (%d), continuing", ret);
+ 
+-	ctx->reset_gpio = devm_gpiod_get(dev, "reset", GPIOD_ASIS);
++	/*
++	 * z8: 原来这四个脚都用 GPIOD_ASIS 取，而驱动从头到尾没有调用过
++	 * gpiod_direction_output()。GPIOD_ASIS 的语义是"方向、电平都不碰"，
++	 * 于是后面的 gpiod_set_value() 只写输出寄存器、不改 OE 位：
++	 * 引脚若仍是输入态，物理上根本没有驱动。实测现象就是代码里
++	 * enp/enn/reset/backlight_en 都"设置"过了，屏幕却完全没有光。
++	 * 改成 GPIOD_OUT_LOW：取到时即为输出、初始低电平（面板关闭态），
++	 * 再由 nt36672e_power_on() 按 DT 的 vivo opcode 顺序拉高。
++	 */
++	ctx->reset_gpio = devm_gpiod_get(dev, "reset", GPIOD_OUT_LOW);
+ 	if (IS_ERR(ctx->reset_gpio))
+ 		return dev_err_probe(dev, PTR_ERR(ctx->reset_gpio), "Failed to get reset-gpios\n");
+ 
+-	ctx->enp_gpio = devm_gpiod_get_optional(dev, "lcm_enp", GPIOD_ASIS);
++	ctx->enp_gpio = devm_gpiod_get_optional(dev, "lcm_enp", GPIOD_OUT_LOW);
+ 	if (IS_ERR(ctx->enp_gpio))
+ 		ctx->enp_gpio = NULL;
+-	ctx->enn_gpio = devm_gpiod_get_optional(dev, "lcm_enn", GPIOD_ASIS);
++	ctx->enn_gpio = devm_gpiod_get_optional(dev, "lcm_enn", GPIOD_OUT_LOW);
+ 	if (IS_ERR(ctx->enn_gpio))
+ 		ctx->enn_gpio = NULL;
+-	ctx->bl_gpio = devm_gpiod_get_optional(dev, "lcm_backlight_en", GPIOD_ASIS);
++	ctx->bl_gpio = devm_gpiod_get_optional(dev, "lcm_backlight_en", GPIOD_OUT_LOW);
+ 	if (IS_ERR(ctx->bl_gpio))
+ 		ctx->bl_gpio = NULL;
++
++	dev_info(dev, "Z8PANEL: gpios reset/enp/enn/bl_en dir=out, held low (enp=%d enn=%d bl=%d)\n",
++		 ctx->enp_gpio ? 1 : 0, ctx->enn_gpio ? 1 : 0, ctx->bl_gpio ? 1 : 0);
+ 
+ 	ctx->dsi = dsi;
+ 	mipi_dsi_set_drvdata(dsi, ctx);
