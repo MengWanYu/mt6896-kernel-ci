@@ -33,13 +33,13 @@ Log markers: "Z8VSYNC: software vsync fallback started/stopped".
  1 file changed, 50 insertions(+)
 
 diff --git a/drivers/gpu/drm/mediatek/mediatek_v2/mtk_drm_crtc.c b/drivers/gpu/drm/mediatek/mediatek_v2/mtk_drm_crtc.c
-index e0a2f16..d1e0c25 100644
+index e0a2f16..450ec13 100644
 --- a/drivers/gpu/drm/mediatek/mediatek_v2/mtk_drm_crtc.c
 +++ b/drivers/gpu/drm/mediatek/mediatek_v2/mtk_drm_crtc.c
-@@ -115,6 +115,55 @@ module_param(debug_trigger_loop, int, 0644);
- 
- #ifdef CONFIG_MI_DISP_FOD_SYNC
- #include "mi_disp/mi_drm_crtc.h"
+@@ -22,6 +22,55 @@
+ #include <linux/sched.h>
+ #include <uapi/linux/sched/types.h>
+ #include <drm/drm_vblank.h>
 +
 +#include <linux/workqueue.h>
 +#include <linux/module.h>
@@ -89,9 +89,9 @@ index e0a2f16..d1e0c25 100644
 +	pr_info("Z8VSYNC: software vsync fallback stopped\n");
 +}
 +
- #endif
- 
- int profile_trig = 1;
+ #include <linux/dma-mapping.h>
+ #include <linux/delay.h>
+ #include <drm/drm_crtc.h>
 @@ -18357,6 +18406,7 @@ void mtk_drm_crtc_enable(struct drm_crtc *crtc, bool need_report_bw)
  
  	/* 12. set vblank*/
