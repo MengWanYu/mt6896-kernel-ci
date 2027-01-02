@@ -1,0 +1,54 @@
+From: z8-bringup <ci@local>
+Subject: [PATCH] drm/mediatek: mtk_drm_plane: accept MTK premultiplied again (revert 0062's strictness)
+
+Single-variable experiment for Issue #21, round 78.
+
+0062 made mtk_plane_format_mod_supported() accept DRM_FORMAT_MOD_LINEAR only.
+It did what it was designed to do -- HWC fell back to client composition and
+plane-0 became a single linear RGB888 plane with no atomic errors -- but the
+system never produced application layers afterwards:
+
+    dumpsys SurfaceFlinger --list  -> BootAnimation_Container#1, BootAnimation#2 only
+    topResumedActivity            -> empty
+    plane-0                       -> fb=189 unchanged over 9 s
+    14006000.disp_rdma / dsi      -> 491 / 156, both frozen over repeated samples
+
+So the question is whether rejecting premultiplied is what stops HWC from
+composing at all.  This patch restores 0061's behaviour (accept LINEAR and the
+MTK premultiplied modifier, reject everything else) and nothing more.  If the
+application layers and a moving fb number come back, 0062 is the cause and the
+choice becomes "capable of composing" versus "no AFBC garble"; if they do not,
+0062 is exonerated and the missing UI has another cause.
+
+Watch for: AFBC garbling may return, since accepting premultiplied again lets
+HWC hand the compressed buffer over as premultiplied.
+
+One variable: which modifiers the plane claims to support.
+
+---
+diff --git a/drivers/gpu/drm/mediatek/mediatek_v2/mtk_drm_plane.c b/drivers/gpu/drm/mediatek/mediatek_v2/mtk_drm_plane.c
+--- a/drivers/gpu/drm/mediatek/mediatek_v2/mtk_drm_plane.c
++++ b/drivers/gpu/drm/mediatek/mediatek_v2/mtk_drm_plane.c
+@@ -390,7 +390,21 @@
+ 	 * 线性缓冲，再从 LINEAR 走 OVL。
+ 	 * 若这导致提交整体失败（黑屏/停摆），说明 HWC 不能回退，应回退本补丁。
+ 	 */
+-	return modifier == DRM_FORMAT_MOD_LINEAR;
++	/*
++	 * z8: 实验性回退（对应第 77 轮提出的假设）。
++	 * 0062 只接受 LINEAR 之后，SurfaceFlinger 一直拿不到应用图层：
++	 * dumpsys --list 只有 BootAnimation_Container#1 / BootAnimation#2，
++	 * topResumedActivity 为空，plane-0 的 fb 号长时间不变。
++	 * 这里把 MTK premultiplied 重新放行，验证「拒绝 premultiplied 导致 HWC
++	 * 无法合成」这个假设。代价可能是 AFBC 缓冲被按线性读而出现花屏；
++	 * 若如此，就要在「能合成」与「不花屏」之间另找路径。
++	 */
++	if (modifier == DRM_FORMAT_MOD_LINEAR)
++		return true;
++	if (modifier == MTK_FMT_PREMULTIPLIED)
++		return true;
++
++	return false;
+ }
+ 
+ static const struct drm_plane_funcs mtk_plane_funcs = {
