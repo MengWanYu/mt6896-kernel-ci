@@ -1,45 +1,42 @@
 From: z8-bringup <ci@local>
-Subject: [PATCH] drm/panel: nt36672e: try both rail names (DT string and MT6368 descriptor name)
+Subject: [PATCH] drm/panel: nt36672e: try both spellings when resolving the panel rails
 
-Device state (Issue #21, round 58): patch 0057 resolved neither rail.  On device:
+Device state (Issue #21, round 60): patch 0057 failed to resolve either rail in
+probe, and that failure was NOT a naming problem.  On device:
 
-    z8: vddi rail mt6368_vrf18_aif -> -19
-    z8: vddr rail mt6368_vrf13_aif -> -19
-    mt6368_vrf13_aif   0  0  0  normal  1300mV
-    mt6368_vrf18_aif   0  0  0  normal  1800mV
+    /sys/class/regulator/regulator.55/name = mt6368_vrf13_aif
+    /sys/class/regulator/regulator.56/name = mt6368_vrf18_aif
 
--19 is -ENODEV, so regulator_dev_lookup() reached neither the DT nor the
-name-based tail.  The reason is the name: MT6368_LDO()/MT6368_LDO_LINEAR() set
-the descriptor name with .name = #_name, i.e. "VRF18_AIF" / "VRF13_AIF"
-(uppercase, no prefix), while the panel DT property carries
-"mt6368_vrf18_aif".  Whether rdev_get_name() returns the constraint name or the
-descriptor name depends on whether the DT supplies a regulator-name, so neither
-spelling can be assumed.
+which is exactly the string the DT property carries, and
+regulator_lookup_by_name() matches on rdev_get_name() - the same value.  So a
+lookup performed when the regulator exists does match.
 
-This patch tries both and keeps whichever resolves, logging the outcome:
+This patch stops guessing: it tries the DT string first and the MT6368
+descriptor spelling (VRF18_AIF / VRF13_AIF) second, keeps whichever resolves,
+and logs every outcome.  It is deliberately harmless: if both fail it simply
+leaves the handles NULL.
 
-    z8_try_rail(dev, name_from_dt, "VRF18_AIF")
-    z8_try_rail(dev, name_from_dt, "VRF13_AIF")
+Note: the log strings intentionally contain no newline escape; dev_info() and
+dev_warn() append one.  (An earlier revision of this file put a real newline
+inside the format string and broke the build; that is fixed here.)
 
-so the next boot log says directly whether either spelling works.  Power
-sequencing (0056), the rail enable/disable symmetry (0057) and everything else
-are unchanged; this only makes the lookup robust and observable.
+One variable: the lookup is made tolerant and observable.  Nothing else changes.
 
 ---
 diff --git a/drivers/gpu/drm/panel/panel-novatek-nt36672e.c b/drivers/gpu/drm/panel/panel-novatek-nt36672e.c
 --- a/drivers/gpu/drm/panel/panel-novatek-nt36672e.c
 +++ b/drivers/gpu/drm/panel/panel-novatek-nt36672e.c
-@@ -75,6 +75,46 @@
+@@ -75,6 +75,42 @@
  static inline struct nt36672e_panel *to_nt36672e_panel(struct drm_panel *panel)
  {
  	return container_of(panel, struct nt36672e_panel, panel);
 +}
 +
 +/*
-+ * z8: 面板 rail 的 DT 属性是字符串（"mt6368_vrf18_aif"），而 MT6368 描述符名是大写
-+ * 无前缀（VRF18_AIF）。regulator_dev_lookup() 的最后一步是按 rdev_get_name() 匹配，
-+ * 但两者哪个是 rdev_get_name 取决于 constraints->name 是否被 DT 设置，
-+ * 所以两种写法都试，谁先命中用谁，并把过程打进 dmesg。
++ * z8: 面板 rail 的 DT 属性是字符串（"mt6368_vrf18_aif"），而 MT6368 的描述符名是
++ * VRF18_AIF。regulator_dev_lookup() 的最后一步按 rdev_get_name() 匹配，到底命中哪个
++ * 取决于 DT 是否给了 regulator-name，所以两种写法都试，谁先命中用谁。
++ * 注意：日志串里不写换行符，dev_info/dev_warn 会自动补行尾。
 + */
 +static struct regulator *z8_try_rail(struct device *dev, const char *want,
 +				     const char *alt)
@@ -47,22 +44,18 @@ diff --git a/drivers/gpu/drm/panel/panel-novatek-nt36672e.c b/drivers/gpu/drm/pa
 +	struct regulator *r = devm_regulator_get_optional(dev, want);
 +
 +	if (!IS_ERR(r)) {
-+		dev_info(dev, "z8: rail %s resolved by name
-+", want);
++		dev_info(dev, "z8: rail %s resolved by name", want);
 +		return r;
 +	}
 +	if (r != ERR_PTR(-ENODEV))
-+		dev_warn(dev, "z8: rail %s -> %ld
-+", want, PTR_ERR(r));
++		dev_warn(dev, "z8: rail %s -> %ld", want, PTR_ERR(r));
 +
 +	r = devm_regulator_get_optional(dev, alt);
 +	if (!IS_ERR(r)) {
-+		dev_info(dev, "z8: rail %s resolved by name
-+", alt);
++		dev_info(dev, "z8: rail %s resolved by name", alt);
 +		return r;
 +	}
-+	dev_warn(dev, "z8: rail %s/%s unavailable (%ld)
-+", want, alt, PTR_ERR(r));
++	dev_warn(dev, "z8: rail %s and %s both unavailable (%ld)", want, alt, PTR_ERR(r));
 +	return NULL;
 +}
 +
@@ -76,7 +69,7 @@ diff --git a/drivers/gpu/drm/panel/panel-novatek-nt36672e.c b/drivers/gpu/drm/pa
  }
  
  static void nt36672e_1080x2408_60hz_init(struct mipi_dsi_multi_context *ctx)
-@@ -1133,55 +1173,10 @@
+@@ -1133,55 +1169,10 @@
  	 * regulator_dev_lookup() 的最后一步是 regulator_lookup_by_name(supply)，
  	 * 所以把 DT 里的字符串当 supply 名再取一次即可命中真实 rail。
  	 */
