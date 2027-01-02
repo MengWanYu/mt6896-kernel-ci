@@ -1,0 +1,123 @@
+From: z8-bringup <ci@local>
+Subject: [PATCH] drm/mediatek: software vsync fallback so HWC can present when EOF is absent
+
+Measured on the device (Issue #21, round 45/46):
+
+  boot_completed=1, bootanim=stopped, backlight=1527, DSI enabled, dpms=On,
+  mWakefulness=Awake — yet the panel stays black.
+
+  kprobe: mtk_drm_crtc_atomic_flush 0 calls, drm_crtc_handle_vblank 0 calls,
+          cmdq_pkt_flush_async 0 calls in 3 s
+  /proc/interrupts: 14001000.disp_mutex and 14017000.dsi tick in short bursts
+          after a screen toggle and then freeze
+  logcat: hwcomposer "[DRMDEV] (0) failed to waitNextVsync: -1" every ~3 s
+
+So the pipeline is configured but no EOF/vblank reaches DRM; HWC blocks in
+drmWaitVBlank, therefore never submits, therefore no new frames are produced and
+the hardware stays idle.  The display only ever scans in brief bursts.
+
+This patch starts a delayed work right after drm_crtc_vblank_on() (both call
+sites) and feeds drm_crtc_handle_vblank() at the panel rate (8 ms ~= 120 Hz)
+until the CRTC is disabled (hooked before both drm_crtc_vblank_off() calls).
+When the hardware vblank path works, the extra ticks are harmless; when it does
+not, this unblocks SurfaceFlinger/HWC so frames can be committed again.
+
+Gated by a module parameter for A/B:
+
+    mediatek_drm.z8_vsync_fallback=0   (disable)
+
+Log markers: "Z8VSYNC: software vsync fallback started/stopped".
+
+---
+ drivers/gpu/drm/mediatek/mediatek_v2/mtk_drm_crtc.c | 50 +++++++++++++++++++++
+ 1 file changed, 50 insertions(+)
+
+diff --git a/drivers/gpu/drm/mediatek/mediatek_v2/mtk_drm_crtc.c b/drivers/gpu/drm/mediatek/mediatek_v2/mtk_drm_crtc.c
+index eea16c1..3c228b2 100644
+--- a/drivers/gpu/drm/mediatek/mediatek_v2/mtk_drm_crtc.c
++++ b/drivers/gpu/drm/mediatek/mediatek_v2/mtk_drm_crtc.c
+@@ -115,6 +115,52 @@ module_param(debug_trigger_loop, int, 0644);
+ 
+ #ifdef CONFIG_MI_DISP_FOD_SYNC
+ #include "mi_disp/mi_drm_crtc.h"
++
++#include <linux/workqueue.h>
++#include <linux/module.h>
++
++/*
++ * z8 bring-up: vsync 兜底
++ *
++ * 现状（见 Issue #21）：硬件侧 EOF/vblank 不送达时，HWC 的 drmWaitVBlank 恒失败
++ * （logcat: "failed to waitNextVsync: -1"），于是它不再提交帧，管线永远静止、
++ * 屏幕全黑。这里在 CRTC enable 之后起一个按面板刷新率（默认 120 Hz）的软 vsync，
++ * 让 SurfaceFlinger/HWC 能继续推进；硬件 vsync 恢复后它只是多余的 tick，不影响正确性。
++ *
++ * 用 mediatek_drm.z8_vsync_fallback=0 可关闭，便于对照。
++ */
++static bool z8_vsync_fallback = true;
++module_param_named(z8_vsync_fallback, z8_vsync_fallback, bool, 0644);
++
++#define Z8_VSYNC_PERIOD_MS 8
++static struct delayed_work z8_vsync_work;
++static struct drm_crtc *z8_vsync_crtc;
++
++static void z8_vsync_tick(struct work_struct *work)
++{
++	if (!z8_vsync_crtc)
++		return;
++	drm_crtc_handle_vblank(z8_vsync_crtc);
++	schedule_delayed_work(&z8_vsync_work, msecs_to_jiffies(Z8_VSYNC_PERIOD_MS));
++}
++
++static void z8_vsync_fallback_start(struct drm_crtc *crtc)
++{
++	if (!z8_vsync_fallback)
++		return;
++	z8_vsync_crtc = crtc;
++	schedule_delayed_work(&z8_vsync_work, msecs_to_jiffies(Z8_VSYNC_PERIOD_MS));
++	pr_info("Z8VSYNC: software vsync fallback started (%d ms)\n", Z8_VSYNC_PERIOD_MS);
++}
++
++static void z8_vsync_fallback_stop(void)
++{
++	if (!z8_vsync_crtc)
++		return;
++	z8_vsync_crtc = NULL;
++	cancel_delayed_work_sync(&z8_vsync_work);
++	pr_info("Z8VSYNC: software vsync fallback stopped\n");
++}
+ #endif
+ 
+ int profile_trig = 1;
+@@ -18357,6 +18403,7 @@ void mtk_drm_crtc_enable(struct drm_crtc *crtc, bool need_report_bw)
+ 
+ 	/* 12. set vblank*/
+ 	drm_crtc_vblank_on(crtc);
++	z8_vsync_fallback_start(crtc);
+ 
+ 	/* 13. enable ESD check */
+ 	if (mtk_drm_lcm_is_connect(mtk_crtc))
+@@ -19543,6 +19590,7 @@ void mtk_drm_crtc_first_enable(struct drm_crtc *crtc)
+ 
+ 	/* 7. set vblank*/
+ 	drm_crtc_vblank_on(crtc);
++	z8_vsync_fallback_start(crtc);
+ 
+ 	/* 8. enable fake vsync if necessary */
+ 	mtk_drm_fake_vsync_switch(crtc, true);
+@@ -19648,6 +19696,7 @@ void mtk_drm_crtc_disable(struct drm_crtc *crtc, bool need_wait)
+ 	}
+ 	/* 7. disable vblank */
+ 	drm_crtc_vblank_off(crtc);
++	z8_vsync_fallback_stop();
+ 
+ #ifndef DRM_CMDQ_DISABLE
+ 	/* 8. power off cmdq client */
+@@ -19785,6 +19834,7 @@ void mtk_drm_crtc_suspend(struct drm_crtc *crtc)
+ 	if (disp_helper_get_stage() == DISP_HELPER_STAGE_BRING_UP) {
+ 		DDPMSG("%s force return for bringup\n", __func__);
+ 		drm_crtc_vblank_off(crtc);
++		z8_vsync_fallback_stop();
+ 		/* release wakelock */
+ 		mtk_drm_crtc_wk_lock(crtc, 0, __func__, __LINE__);
+ 		return;
