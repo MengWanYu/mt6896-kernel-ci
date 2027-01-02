@@ -1,0 +1,111 @@
+From: z8-bringup <ci@local>
+Subject: [PATCH] drm/panel: nt36672e: restore panel GPIOs as OUT_HIGH and stop resetting live LK panel in VDO mode
+
+Silicon-level register diff against working LK on iQOO Z8 (MT6896) proved:
+1. All 4 panel GPIOs (reset, lcm_enp, lcm_enn, lcm_backlight_en) were
+   accidentally dropped from nt36672e_panel_probe() by 0057, leaving all four
+   struct gpio_desc* pointers NULL.
+2. Turning off OVL1_2L L0 with a red background flashes bright red on BOTH
+   left and right halves of the physical NT36672C panel, proving the panel,
+   RT4831A bias, backlight, 3:1 DSC, DSI0 and MIPI_TX0 are already alive and
+   initialized by LK.
+3. Calling nt36672e_power_on() + nt36672e_on() from z8_power_work_fn() while
+   DSI0 is already streaming Video Mode (DSI_MODE_CTRL == 1) routes 388 DCS
+   commands through mtk_dsi_host_send_vm_cmd(), triggering 120 Hz RDMA0
+   underflows (114,000+ counts) and blanking the panel to solid gray.
+4. nt36672c_z8_init() also lacked the 120 ms sleep between 0x11 (Sleep Out)
+   and 0x29 (Display On), needed for real suspend/resume prepare().
+
+Fix:
+- Restore all 4 devm_gpiod_get() calls in probe() using GPIOD_OUT_HIGH so the
+  pads are real outputs without glitching or resetting LK's active panel.
+- In z8_power_work_fn(), only resolve and enable vddi_rail / vddr_rail so the
+  regulator core keeps them alive across late_initcall_sync; do NOT hard-reset
+  or blast vm_cmd DCS init while DSI0 is in Video Mode.
+- Insert mipi_dsi_msleep(ctx, 120) between 0x11 and 0x29 in nt36672c_z8_init().
+
+---
+diff --git a/drivers/gpu/drm/panel/panel-novatek-nt36672e.c b/drivers/gpu/drm/panel/panel-novatek-nt36672e.c
+--- a/drivers/gpu/drm/panel/panel-novatek-nt36672e.c
++++ b/drivers/gpu/drm/panel/panel-novatek-nt36672e.c
+@@ -147,38 +147,18 @@
+ 			z8_rail_name(dev, "vddr-supply", "VRF13_AIF"), "VRF13_AIF");
+ 
+ 	if (ctx->vddi_rail && ctx->vddr_rail) {
+-		int ret = nt36672e_power_on(ctx);
+-
+-		if (ret)
+-			dev_warn(dev, "z8: power_on in work failed: %d", ret);
++		int r1 = regulator_enable(ctx->vddi_rail);
++		int r2 = regulator_enable(ctx->vddr_rail);
+ 
+ 		/*
+-		 * z8: 只上电还不够 —— 面板要收到 DCS sleep-out + display-on 才会出画面，
+-		 * 而那段在 nt36672e_on() 里，原本只由 drm_panel_funcs.prepare 调用。
+-		 * 实测（第 81 轮）：probe 在 1.13~1.16 秒已完成上电（rail、ENP/ENN、reset
+-		 * 全部执行），但缺 bl_en high 与 DCS 初始化 —— 因为 prepare 从未运行，
+-		 * 面板一直停在 sleep-in，于是 SF 合成正常（94 图层、vsync 4.71ms）却无画面。
+-		 * 这里补上 display-on；prepare 之后仍会再走一次，重复初始化无副作用。
++		 * z8: LK has already initialized the NT36672C panel and handed off
++		 * DSI0 in 120 Hz Video Mode. Keep vddi/vddr rails enabled so
++		 * regulator_late_cleanup does not drop them, without toggling reset
++		 * or blasting 388 vm_cmd DCS packets into a live Video Mode stream.
+ 		 */
+-		ret = nt36672e_on(ctx);
+-		if (ret) {
+-			/*
+-			 * z8: 实测 1.6 秒时 nt36672e_on() 里的 DCS 命令会超时（-62 = -ETIME），
+-			 * 因为那时 mtk_dsi 还没被使能，命令写下去没有应答。面板此时已经上电，
+-			 * 只差 sleep-out / display-on。所以不要放弃，重新排队等 DSI 就绪再试。
+-			 */
+-			dev_warn(dev, "z8: display-on not ready yet (%d), retry", ret);
+-			if (ctx->z8_power_tries < Z8_POWER_MAX_TRIES) {
+-				schedule_delayed_work(&ctx->z8_power_work,
+-					msecs_to_jiffies(Z8_POWER_RETRY_MS));
+-				return;
+-			}
+-			dev_warn(dev, "z8: display-on gave up after %u tries", ctx->z8_power_tries);
+-			return;
+-		}
+-
+-		gpiod_set_value(ctx->bl_gpio, 1);
+-		dev_info(dev, "z8: panel display-on done in work (tries=%u)", ctx->z8_power_tries);
++		ctx->rails_tried = true;
++		dev_info(dev, "z8: panel rails kept alive (vddi=%d vddr=%d tries=%u)\n",
++			 r1, r2, ctx->z8_power_tries);
+ 		return;
+ 	}
+ 
+@@ -883,6 +863,7 @@
+ 	mipi_dsi_dcs_write_seq_multi(ctx, 0x51, 0x0f, 0xff);
+ 	mipi_dsi_dcs_write_seq_multi(ctx, 0x53, 0x2c);
+ 	mipi_dsi_dcs_write_seq_multi(ctx, 0x11, 0x00);
++	mipi_dsi_msleep(ctx, 120);
+ 	mipi_dsi_dcs_write_seq_multi(ctx, 0x29, 0x00);
+ }
+ static void __maybe_unused nt36672c_z8_suspend(struct mipi_dsi_multi_context *ctx)
+@@ -1271,6 +1252,24 @@
+ 	ctx->vddr_rail = z8_try_rail(dev, z8_rail_name(dev, "vddr-supply", "VRF13_AIF"),
+ 				     "VRF13_AIF");
+ 
++	/*
++	 * z8: Restore the 4 panel GPIOs dropped by 0057 as real outputs held HIGH
++	 * so LK's active panel, RT4831A bias and backlight stay undisturbed at boot
++	 * while suspend/resume prepare/unprepare can still drive them.
++	 */
++	ctx->reset_gpio = devm_gpiod_get(dev, "reset", GPIOD_OUT_HIGH);
++	if (IS_ERR(ctx->reset_gpio))
++		return dev_err_probe(dev, PTR_ERR(ctx->reset_gpio), "Failed to get reset-gpios\n");
++	ctx->enp_gpio = devm_gpiod_get_optional(dev, "lcm_enp", GPIOD_OUT_HIGH);
++	if (IS_ERR(ctx->enp_gpio))
++		ctx->enp_gpio = NULL;
++	ctx->enn_gpio = devm_gpiod_get_optional(dev, "lcm_enn", GPIOD_OUT_HIGH);
++	if (IS_ERR(ctx->enn_gpio))
++		ctx->enn_gpio = NULL;
++	ctx->bl_gpio = devm_gpiod_get_optional(dev, "lcm_backlight_en", GPIOD_OUT_HIGH);
++	if (IS_ERR(ctx->bl_gpio))
++		ctx->bl_gpio = NULL;
++
+ 	ctx->dsi = dsi;
+ 	mipi_dsi_set_drvdata(dsi, ctx);
+ 
