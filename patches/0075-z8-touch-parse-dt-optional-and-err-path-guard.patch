@@ -1,0 +1,67 @@
+diff --git a/drivers/input/touchscreen/NVT36672C/nt36xxx.c b/drivers/input/touchscreen/NVT36672C/nt36xxx.c
+--- a/drivers/input/touchscreen/NVT36672C/nt36xxx.c
++++ b/drivers/input/touchscreen/NVT36672C/nt36xxx.c
+@@ -1132,25 +1132,25 @@
+ #ifdef  SUPPORT_GAME_VERSION2
+ 	ret = of_property_read_u32(np, "novatek,touch-follow-performance-def", &temp_val);
+ 	if (ret < 0)
+-		return ret;
++		NVT_LOG("no novatek,touch-follow-performance-def, keep driver default\n");
+ 	else
+ 		ts->touch_follow_performance_def = temp_val;
+ 
+ 	ret = of_property_read_u32(np, "novatek,touch-tap-sensitivity-def", &temp_val);
+ 	if (ret < 0)
+-		return ret;
++		NVT_LOG("no novatek,touch-tap-sensitivity-def, keep driver default\n");
+ 	else
+ 		ts->touch_tap_sensitivity_def = temp_val;
+ 
+ 	ret = of_property_read_u32(np, "novatek,touch-aim-sensitivity-def", &temp_val);
+ 	if (ret < 0)
+-		return ret;
++		NVT_LOG("no novatek,touch-aim-sensitivity-def, keep driver default\n");
+ 	else
+ 		ts->touch_aim_sensitivity_def = temp_val;
+ 
+ 	ret = of_property_read_u32(np, "novatek,touch-tap-stability-def", &temp_val);
+ 	if (ret < 0)
+-		return ret;
++		NVT_LOG("no novatek,touch-tap-stability-def, keep driver default\n");
+ 	else
+ 		ts->touch_tap_stability_def = temp_val;
+ 
+@@ -1158,7 +1158,7 @@
+ 		ret = of_property_read_u32_array(np, "novatek,touch-expert-array",
+ 				ts->touch_expert_array, temp_val / sizeof(u32));
+ 		if (ret < 0)
+-			return ret;
++			NVT_LOG("bad novatek,touch-expert-array, ignored\n");
+ 	}
+ #endif
+ 
+@@ -1227,7 +1227,10 @@
+ 		}*/
+ 		config_info++;
+ 	}
+-	return ret;
++	/* 原代码 return ret：上面的可选属性读失败会把 -EINVAL 残留下来，导致
++	 * probe 直接失败（实测 parse dt error）。走到这里说明必需的属性都拿到了。
++	 */
++	return 0;
+ }
+ #endif
+ 
+@@ -3087,7 +3090,11 @@
+ 		ts->selftest_wq = NULL;
+ 	}
+ err_ckeck_full_duplex:
+-	spi_set_drvdata(ts->client, NULL);
++	/* parse_dt 失败时 ts->client 尚未赋值；原代码直接 spi_set_drvdata(NULL, ...)，
++	 * 实测在 probe+0x718 写 0x78 触发 Oops（[0000000000000078] user address）。
++	 */
++	if (ts->client)
++		spi_set_drvdata(ts->client, NULL);
+ 	if (ts->xbuf) {
+ 		kfree(ts->xbuf);
+ 		ts->xbuf = NULL;
