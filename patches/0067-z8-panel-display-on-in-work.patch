@@ -1,0 +1,65 @@
+From: z8-bringup <ci@local>
+Subject: [PATCH] drm/panel: nt36672e: also send DCS init and display-on from the power work
+
+Issue #21, round 81.
+
+Booting this image and reading dmesg immediately shows the power work does run,
+and does everything it was asked to do:
+
+    [1.130625] Z8PANEL: vddi rail enable -> 0
+    [1.133943] Z8PANEL: vddr rail enable -> 0
+    [1.141019] Z8PANEL: enp/enn high
+    [1.158964] Z8PANEL: reset released
+    [1.159058] z8: panel powered by work (tries=1)
+
+But the backlight-enable line is missing, because that lives in nt36672e_on()
+together with the DCS init sequence and display-on -- and nt36672e_on() is only
+called from drm_panel_funcs.prepare, which never runs on this device.
+
+So the panel gets power, ENP/ENN and reset, and the DSI link is up, yet the
+panel is still in sleep-in: no image.  Meanwhile the compositor side is healthy
+(SurfaceFlinger reports 94 layers, last vsync 4.71 ms, plane-0 holds an
+OverlayEngine_0 buffer in ABGR8888 with the premultiplied modifier), which is
+exactly the "composition fine, panel blank" state we kept hitting.
+
+Fix: after the rails come up in the work, call nt36672e_on() as well, so the
+panel receives sleep-out + display-on and the backlight enable is raised here
+too.  prepare() still performs its own call later; re-sending the init sequence
+is harmless.
+
+One variable: the work now performs the display-on step.
+
+---
+diff --git a/drivers/gpu/drm/panel/panel-novatek-nt36672e.c b/drivers/gpu/drm/panel/panel-novatek-nt36672e.c
+--- a/drivers/gpu/drm/panel/panel-novatek-nt36672e.c
++++ b/drivers/gpu/drm/panel/panel-novatek-nt36672e.c
+@@ -125,6 +125,7 @@
+  */
+ /* nt36672e_power_on() 定义在本文件后部，这里需要前置声明 */
+ static int nt36672e_power_on(struct nt36672e_panel *ctx);
++static int nt36672e_on(struct nt36672e_panel *nt36672e);
+ 
+ #define Z8_POWER_RETRY_MS 500
+ #define Z8_POWER_MAX_TRIES 40
+@@ -150,8 +151,20 @@
+ 
+ 		if (ret)
+ 			dev_warn(dev, "z8: power_on in work failed: %d", ret);
++
++		/*
++		 * z8: 只上电还不够 —— 面板要收到 DCS sleep-out + display-on 才会出画面，
++		 * 而那段在 nt36672e_on() 里，原本只由 drm_panel_funcs.prepare 调用。
++		 * 实测（第 81 轮）：probe 在 1.13~1.16 秒已完成上电（rail、ENP/ENN、reset
++		 * 全部执行），但缺 bl_en high 与 DCS 初始化 —— 因为 prepare 从未运行，
++		 * 面板一直停在 sleep-in，于是 SF 合成正常（94 图层、vsync 4.71ms）却无画面。
++		 * 这里补上 display-on；prepare 之后仍会再走一次，重复初始化无副作用。
++		 */
++		ret = nt36672e_on(ctx);
++		if (ret)
++			dev_warn(dev, "z8: display-on in work failed: %d", ret);
+ 		gpiod_set_value(ctx->bl_gpio, 1);
+-		dev_info(dev, "z8: panel powered by work (tries=%u)", ctx->z8_power_tries);
++		dev_info(dev, "z8: panel display-on done in work (tries=%u)", ctx->z8_power_tries);
+ 		return;
+ 	}
+ 
