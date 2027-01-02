@@ -1,0 +1,69 @@
+From: z8-bringup <ci@local>
+Subject: [PATCH] drm/mediatek: hold a vblank reference while the CRTC is enabled
+
+Device state (Issue #21, round 62): the panel is powered (MT6368 rails at
+use_count=1, all four control GPIOs "out hi", backlight enabled through
+MT_LED_MODE_CUST_LCM) and shows a stable solid grey, but SurfaceFlinger never
+gets a vsync, so it never submits a new frame and the pipe stays idle.
+
+Measured while idle, without touching anything (5 s window):
+
+    mtk_crtc_vblank_irq       = 285      (57 Hz, from mtk_drm_fake_vs-152)
+    drm_crtc_handle_vblank    = 285
+    drm_handle_vblank         = 285
+    drm_update_vblank_count   =   0      <-- never reached
+
+and a kretprobe on drm_handle_vblank shows its return value is 0 (false) on
+every single hit, i.e. the drop path:
+
+    hvbret: (drm_crtc_handle_vblank+0x1c/0x30 <- drm_handle_vblank) ret=0x0
+
+That is the "vblank not enabled, dropping" branch: vblank->enabled is false.
+The driver calls drm_crtc_vblank_on() (step 12 of enable) but never
+drm_crtc_vblank_get(); drm_vblank_on() only enables vblank when the refcount is
+already > 0.  HWC/SF hold no reference while idle (all connections report
+VSyncRequest::None), so vblank stays disabled and every event the driver
+generates is discarded.  The counter therefore never advances, SF keeps waiting
+for a vsync it will never see, and the pipeline stays frozen on the last frame.
+
+Taking a reference from the driver while the CRTC is on breaks the cycle.
+
+Changes, drivers/gpu/drm/mediatek/mediatek_v2/mtk_drm_crtc.c only:
+  * after drm_crtc_vblank_on(crtc) in the enable path: drm_crtc_vblank_get(crtc);
+  * before drm_crtc_vblank_off(crtc) in the disable path: drm_crtc_vblank_put(crtc);
+
+One variable only: who holds the vblank reference.  Nothing else is touched.
+
+---
+diff --git a/drivers/gpu/drm/mediatek/mediatek_v2/mtk_drm_crtc.c b/drivers/gpu/drm/mediatek/mediatek_v2/mtk_drm_crtc.c
+--- a/drivers/gpu/drm/mediatek/mediatek_v2/mtk_drm_crtc.c
++++ b/drivers/gpu/drm/mediatek/mediatek_v2/mtk_drm_crtc.c
+@@ -18377,6 +18377,19 @@
+ 	/* 12. set vblank*/
+ 	drm_crtc_vblank_on(crtc);
+ 
++	/*
++	 * z8: 这里必须自己持一个 vblank 引用。
++	 * drm_vblank_on() 只在 refcount > 0 时才真正使能 vblank；而 HWC/SF 空闲时不持有
++	 * 任何引用（VSyncRequest::None），于是 vblank->enabled 一直为 false，
++	 * drm_handle_vblank() 会把驱动送来的每一帧事件直接丢弃。实测静置 5 秒：
++	 *   mtk_crtc_vblank_irq = 285、drm_crtc_handle_vblank = 285、
++	 *   drm_handle_vblank = 285，但 drm_update_vblank_count = 0，
++	 *   且 drm_handle_vblank 的返回值恒为 0（丢弃路径）。
++	 * 计数不动 -> SF 永远等不到 vsync -> 不提交新帧 -> 管线停摆 -> 画面冻在灰屏。
++	 * 由驱动持有引用即可打破这个循环。
++	 */
++	drm_crtc_vblank_get(crtc);
++
+ 	/* 13. enable ESD check */
+ 	if (mtk_drm_lcm_is_connect(mtk_crtc))
+ 		mtk_disp_esd_check_switch(crtc, true);
+@@ -19666,6 +19679,8 @@
+ 		mtk_crtc_disconnect_default_path(mtk_crtc);
+ 	}
+ 	/* 7. disable vblank */
++	/* z8: 与 enable 侧的 drm_crtc_vblank_get() 配对 */
++	drm_crtc_vblank_put(crtc);
+ 	drm_crtc_vblank_off(crtc);
+ 
+ #ifndef DRM_CMDQ_DISABLE
