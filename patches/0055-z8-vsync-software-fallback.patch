@@ -59,12 +59,11 @@ index e0a2f16..293eab2 100644
  #include <linux/dma-mapping.h>
  #include <linux/delay.h>
  #include <drm/drm_crtc.h>
-@@ -25894,10 +25913,17 @@ void mtk_drm_fake_vsync_switch(struct drm_crtc *crtc, bool enable)
+@@ -25894,10 +25913,16 @@ void mtk_drm_fake_vsync_switch(struct drm_crtc *crtc, bool enable)
  {
  	struct mtk_drm_crtc *mtk_crtc = to_mtk_crtc(crtc);
  	struct mtk_drm_fake_vsync *fake_vsync = mtk_crtc->fake_vsync;
-+	pr_info("Z8VSYNC: switch enter enable=%d force=%d lcm=%d ft=%d mem=%d vsync_ptr=%d
-+",
++	pr_info("Z8VSYNC: switch enter enable=%d force=%d lcm=%d ft=%d mem=%d vsync_ptr=%d ",
 +		enable, z8_fake_vsync_force, mtk_drm_lcm_is_connect(mtk_crtc),
 +		mtk_crtc_is_frame_trigger_mode(crtc), mtk_crtc_is_mem_mode(crtc),
 +		fake_vsync ? 1 : 0);
