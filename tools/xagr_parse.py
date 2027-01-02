@@ -26,6 +26,7 @@ MAGIC = 0x52474158
 RING_OFF = 0x2000
 RING_SZ = 0xE000
 BUILD_RE = re.compile(r"7[.]3[.]0-z8[+] #([0-9]+)")
+SHA_RE = re.compile(r"PREEMPT\s+([0-9a-f]{40})")
 # 用来判别"这一份是哪个构建"的特征串（新构建出现/消失的标志）
 FEATURES = [
     "XAGA-MMINFRA: probe ret=0",
@@ -55,7 +56,13 @@ def find_copies(buf: bytes):
     while i >= 0:
         if i % 4 == 0 and i + 12 <= len(buf):
             magic, cursor, total = struct.unpack_from("<III", buf, i)
-            if magic == MAGIC and 0 <= cursor <= RING_SZ * 4 and total < (1 << 26):
+            # cursor 有两种语义，实测都出现过：
+            #   a) 环内写位置（<= RING_SZ）—— 旧格式
+            #   b) 单调递增的字节计数（实测 1.7M~22M）—— 2027-01-02 的构建
+            # 早期只按 a) 校验（cursor <= RING_SZ*4），于是 b) 的副本全被判成
+            # "没找到 XAGR 头"，把仅存的两份崩溃现场当成没有日志。这里放宽到
+            # 32 位全范围，取位置统一用 cursor % RING_SZ（对 a) 恒等）。
+            if magic == MAGIC and 0 <= cursor <= 0xFFFFFFFF and total < (1 << 26):
                 out.append((i, cursor, total))
         i = buf.find(b"XAGR", i + 1)
     return out
@@ -65,9 +72,13 @@ def describe(buf: bytes, off: int, cursor: int, total: int) -> str:
     txt = ring_text(buf, off)
     m = BUILD_RE.search(txt)
     bn = f"#{m.group(1)}" if m else "#?"
-    feats = "".join("1" if f in txt else "0" for f in FEATURES)
-    return (f"@0x{off:<9X} total={total:<7d} build={bn:<5s} "
-            f"feat[{feats}] ufshcd={txt.count('ufshcd')}")
+    # CI 对每个补丁做 git commit 后再编，所以 banner 里这 40 位 = 该次构建的
+    # 补丁集 + 构建时刻的指纹（不可复算），是区分"哪一次烧机"的唯一稳定线索。
+    s = SHA_RE.search(txt)
+    sh = s.group(1)[:7] if s else "?"
+    feat = "".join("1" if f in txt else "0" for f in FEATURES)
+    return (f"@0x{off:<9X} total={total:<7d} build={bn:<5s} sha={sh:<7s} "
+            f"feat[{feat}] ufshcd={txt.count('ufshcd')}")
 
 
 def main() -> int:

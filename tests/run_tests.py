@@ -146,6 +146,30 @@ def main():
     check("telemetry bits", dec["bits"], bit0_3)
     check("telemetry events", dec["events"], [(0x11, 0x22, 0), (0x33, 0x44, 1)])
 
+    print("== 7) xagr_parse：cursor 是单调字节计数时也必须认（2027-01-02 的真实格式）==")
+    import xagr_parse as xp
+
+    check("RING_SZ 两处一致", xp.RING_SZ, RING_SZ)
+    pos = 0x1234 % RING_SZ
+    big = RING_SZ * 137 + pos           # 单调计数，远大于旧校验上限 RING_SZ*4
+    buf = build_dump(total=big + RING_SZ, cursor=big,
+                     body_fill=lambda i: 0x41 if i == pos else 0x2E)
+    # 期望值手写：旧校验只看 RING_SZ*4，这类副本会被整份丢掉（曾经因此把
+    # 仅存的两份崩溃现场当成"没有日志"）。
+    check("单调 cursor 也能找到副本", len(xp.find_copies(buf)), 1)
+    rb = xp.ring_bytes(buf, HEAD_OFF)
+    check("环起点 = cursor % RING_SZ", rb[0], 0x41)
+    check("环长度 = RING_SZ", len(rb), RING_SZ)
+
+    # 老格式（cursor 本身就是环内位置）语义不能变
+    buf2 = build_dump(total=RING_SZ + 10, cursor=10, body_fill=lambda i: 65 + i % 26)
+    check("老格式环首字符", chr(xp.ring_bytes(buf2, HEAD_OFF)[0]), chr(65 + 10))
+
+    # total 仍要挡住明显不是环的随机内存，避免把数据段当现场
+    buf3 = bytearray(build_dump(b"X", total=2, cursor=2))
+    struct.pack_into("<III", buf3, HEAD_OFF, xp.MAGIC, 2, 1 << 26)
+    check("total 越界被拒绝", len(xp.find_copies(bytes(buf3))), 0)
+
     print()
     if failures:
         print("!! %d 个用例未通过: %s" % (len(failures), ", ".join(failures)))
