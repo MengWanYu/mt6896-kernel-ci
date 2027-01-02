@@ -1,0 +1,54 @@
+From: z8-bringup <ci@local>
+Subject: [PATCH] drm/panel: nt36672e: retry display-on until the DSI host accepts it
+
+Issue #21, round 82.  Follow-up to 0067.
+
+0067 made the power work call nt36672e_on() as well, and on device it shows the
+call does happen -- but one step too early:
+
+    [1.432291] Z8PANEL: enp/enn high
+    [1.450674] Z8PANEL: reset released
+    [1.635112] Z8PANEL: bl_en high
+    [1.635319] z8: display-on in work failed: -62        <-- ETIME
+    [1.635516] z8: panel display-on done in work (tries=1)
+
+-62 is -ETIME: the DCS command timed out.  At 1.6 s the mtk_dsi host has not
+been enabled yet, so the sleep-out / display-on sequence gets no response and
+the panel stays in sleep-in.  The board is otherwise fine -- rails are up, the
+compositor is healthy -- so the panel simply needs to be told to wake, later.
+
+Instead of giving up on the first failure, reschedule the work and try display-on
+again on the next tick (same 500 ms / 40 tries budget as the rail retries).  Only
+log success when nt36672e_on() actually returns 0.
+
+One variable: a failed display-on is retried instead of accepted.
+
+---
+diff --git a/drivers/gpu/drm/panel/panel-novatek-nt36672e.c b/drivers/gpu/drm/panel/panel-novatek-nt36672e.c
+--- a/drivers/gpu/drm/panel/panel-novatek-nt36672e.c
++++ b/drivers/gpu/drm/panel/panel-novatek-nt36672e.c
+@@ -161,8 +161,22 @@
+ 		 * 这里补上 display-on；prepare 之后仍会再走一次，重复初始化无副作用。
+ 		 */
+ 		ret = nt36672e_on(ctx);
+-		if (ret)
+-			dev_warn(dev, "z8: display-on in work failed: %d", ret);
++		if (ret) {
++			/*
++			 * z8: 实测 1.6 秒时 nt36672e_on() 里的 DCS 命令会超时（-62 = -ETIME），
++			 * 因为那时 mtk_dsi 还没被使能，命令写下去没有应答。面板此时已经上电，
++			 * 只差 sleep-out / display-on。所以不要放弃，重新排队等 DSI 就绪再试。
++			 */
++			dev_warn(dev, "z8: display-on not ready yet (%d), retry", ret);
++			if (ctx->z8_power_tries < Z8_POWER_MAX_TRIES) {
++				schedule_delayed_work(&ctx->z8_power_work,
++					msecs_to_jiffies(Z8_POWER_RETRY_MS));
++				return;
++			}
++			dev_warn(dev, "z8: display-on gave up after %u tries", ctx->z8_power_tries);
++			return;
++		}
++
+ 		gpiod_set_value(ctx->bl_gpio, 1);
+ 		dev_info(dev, "z8: panel display-on done in work (tries=%u)", ctx->z8_power_tries);
+ 		return;
