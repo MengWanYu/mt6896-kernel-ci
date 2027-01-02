@@ -1,0 +1,51 @@
+From: z8-bringup <ci@local>
+Subject: [PATCH] drm/panel: nt36672e: power the panel at probe, not only in prepare
+
+Issue #21, round 70.  The panel only gets powered when DRM calls
+drm_panel_funcs.prepare, i.e. when HWC tears the CRTC down and brings it back.
+On several boots that never happens and the result is a completely dark panel
+that userspace cannot rescue:
+
+  * regulator_summary:  mt6368_vrf13_aif use=0, mt6368_vrf18_aif use=0
+  * /sys/kernel/debug/gpio: none of lcm_enn / lcm_enp / reset /
+    lcm_backlight_en has ever been requested
+  * dmesg: zero Z8PANEL lines, i.e. prepare never ran
+  * the power key and KEYCODE_SLEEP no longer make DRM turn the display off
+    (dumpsys display keeps reporting state ON, committedState ON), and
+    /sys/class/drm/card0-DSI-1/dpms is not writable because HWC holds DRM
+    master -- so there is no way back from userspace.
+
+Given that, do the power sequence once at the end of probe: enable the rails,
+raise ENP/ENN, pulse reset and raise the backlight enable.  prepare() still runs
+its own copy later when HWC does commit; the rails simply gain and lose one
+reference and the GPIO writes are idempotent, so behaviour after a normal
+commit/enable cycle is unchanged.  The DCS init stays where it belongs, in
+nt36672e_on(), which only runs from prepare.
+
+One variable: when the panel is first powered.
+
+---
+diff --git a/drivers/gpu/drm/panel/panel-novatek-nt36672e.c b/drivers/gpu/drm/panel/panel-novatek-nt36672e.c
+--- a/drivers/gpu/drm/panel/panel-novatek-nt36672e.c
++++ b/drivers/gpu/drm/panel/panel-novatek-nt36672e.c
+@@ -1242,6 +1242,20 @@
+ 
+ 	ctx->panel.prepare_prev_first = true;
+ 
++	/*
++	 * z8: 上电不能只依赖 prepare。多次实测：开机后 HWC 若不做一次带 prepare 的
++	 * 显示提交，面板就完全不上电 —— rail use_count 恒为 0、面板四根 GPIO 一个都
++	 * 没被请求、Z8PANEL 日志 0 条，屏幕"完全无光"。而用户态无法自救：
++	 * 电源键/SLEEP 都不再让 DRM 真正关屏，dpms 又被 HWC 占着 master 写不进去。
++	 * 因此 probe 结束时先把电源、ENP/ENN、复位与背光使能打开；
++	 * 之后 prepare 仍会照常再走一遍（rail 引用计数 +1 再 -1，GPIO 重复拉高无副作用）。
++	 */
++	ret = nt36672e_power_on(ctx);
++	if (ret)
++		dev_warn(dev, "z8: power_on at probe failed: %d", ret);
++	gpiod_set_value(ctx->bl_gpio, 1);
++	dev_info(dev, "z8: panel powered at probe");
++
+ 	drm_panel_add(&ctx->panel);
+ 
+ #if IS_ENABLED(CONFIG_DRM_MEDIATEK)
