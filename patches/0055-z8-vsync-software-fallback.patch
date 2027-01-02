@@ -1,137 +1,90 @@
 From: z8-bringup <ci@local>
-Subject: [PATCH] drm/mediatek: software vsync fallback so HWC can present when EOF is absent
+Subject: [PATCH] drm/mediatek: allow the driver's own fake-vsync kthread in video/LCM mode
 
-Measured on the device (Issue #21, round 45/46):
+Round 47/48 found that a home-grown delayed_work feeding drm_crtc_handle_vblank()
+at 120 Hz is not viable: drm_crtc_handle_vblank() refuses (returns false with a
+WARN) when the vblank machinery is not armed, and the resulting printk storm hangs
+userspace (#111: adb get-state=device but shell/logcat silent).
 
-  boot_completed=1, bootanim=stopped, backlight=1527, DSI enabled, dpms=On,
-  mWakefulness=Awake — yet the panel stays black.
+Reading the driver shows it already ships exactly this mechanism:
 
-  kprobe: mtk_drm_crtc_atomic_flush 0 calls, drm_crtc_handle_vblank 0 calls,
-          cmdq_pkt_flush_async 0 calls in 3 s
-  /proc/interrupts: 14001000.disp_mutex and 14017000.dsi tick in short bursts
-          after a screen toggle and then freeze
-  logcat: hwcomposer "[DRMDEV] (0) failed to waitNextVsync: -1" every ~3 s
+  static int mtk_drm_fake_vsync_kthread(void *data)   /* ~60 Hz */
+  {
+          wait_event_interruptible(fake_vsync->fvsync_wq,
+                                   atomic_read(&fake_vsync->fvsync_active));
+          mtk_crtc_vblank_irq(crtc);        /* does drm_crtc_handle_vblank + flip */
+          usleep_range(16700, 17700);
+  }
 
-So the pipeline is configured but no EOF/vblank reaches DRM; HWC blocks in
-drmWaitVBlank, therefore never submits, therefore no new frames are produced and
-the hardware stays idle.  The display only ever scans in brief bursts.
+  void mtk_drm_fake_vsync_init(crtc)      /* kthread created at crtc create */
+  void mtk_drm_fake_vsync_switch(crtc, on)  /* called next to drm_crtc_vblank_on */
 
-This patch starts a delayed work right after drm_crtc_vblank_on() (both call
-sites) and feeds drm_crtc_handle_vblank() at the panel rate (8 ms ~= 120 Hz)
-until the CRTC is disabled (hooked before both drm_crtc_vblank_off() calls).
-When the hardware vblank path works, the extra ticks are harmless; when it does
-not, this unblocks SurfaceFlinger/HWC so frames can be committed again.
+but mtk_drm_fake_vsync_switch() starts with three guards:
 
-Gated by a module parameter for A/B:
+          if (mtk_drm_lcm_is_connect(mtk_crtc) ||
+              !mtk_crtc_is_frame_trigger_mode(crtc) ||
+              mtk_crtc_is_mem_mode(crtc))
+                  return;
 
-    mediatek_drm.z8_vsync_fallback=0   (disable)
+This device is video mode with the LCM connected, so the driver never arms it and
+no vblank is generated when the hardware EOF path is silent (hardware EOF ticks
+freeze at disp_mutex=632 / dsi=14, HWC then loops on
+"failed to waitNextVsync: -1" and stops submitting).
 
-Log markers: "Z8VSYNC: software vsync fallback started/stopped".
+Instead of adding a second timer, gate those three guards behind a module
+parameter that defaults to on:
+
+    mediatek_drm.z8_fake_vsync_force=0   (disable, restores upstream behaviour)
+
+so the existing switch()/kthread()/mtk_crtc_vblank_irq() path runs and the
+driver's own vblank handling (including page-flip completion) is used.
 
 ---
- drivers/gpu/drm/mediatek/mediatek_v2/mtk_drm_crtc.c | 64 +
- 1 file changed, 50 insertions(+)
+ drivers/gpu/drm/mediatek/mediatek_v2/mtk_drm_crtc.c | 24 ++++++++++++++++++++
+ 1 file changed, 24 insertions(+)
 
 diff --git a/drivers/gpu/drm/mediatek/mediatek_v2/mtk_drm_crtc.c b/drivers/gpu/drm/mediatek/mediatek_v2/mtk_drm_crtc.c
-index e0a2f16..9e19ae6 100644
+index e0a2f16..267649c 100644
 --- a/drivers/gpu/drm/mediatek/mediatek_v2/mtk_drm_crtc.c
 +++ b/drivers/gpu/drm/mediatek/mediatek_v2/mtk_drm_crtc.c
-@@ -22,6 +22,66 @@
+@@ -22,6 +22,25 @@
  #include <linux/sched.h>
  #include <uapi/linux/sched/types.h>
  #include <drm/drm_vblank.h>
-+
-+#include <linux/workqueue.h>
 +#include <linux/module.h>
 +
 +/*
-+ * z8 bring-up: vsync 兜底
++ * z8 bring-up: 放开驱动自带的 fake vsync
 + *
-+ * 现状（见 Issue #21）：硬件侧 EOF/vblank 不送达时，HWC 的 drmWaitVBlank 恒失败
-+ * （logcat: "failed to waitNextVsync: -1"），于是它不再提交帧，管线永远静止、
-+ * 屏幕全黑。这里在 CRTC enable 之后起一个按面板刷新率（默认 8 ms ≈ 120 Hz）的软 vsync，
-+ * 让 SurfaceFlinger/HWC 能继续推进；硬件 vsync 恢复后它只是多余的 tick，不影响正确性。
++ * 驱动本来就有 mtk_drm_fake_vsync_kthread()：按 ~60 Hz 调 mtk_crtc_vblank_irq()
++ * （内部会做 drm_crtc_handle_vblank 与 page flip 收尾），但 mtk_drm_fake_vsync_switch()
++ * 开头有三条 guard 会把它挡掉：LCM 已连接 / 非 frame-trigger 模式 / mem 模式。
++ * 本机是 video 模式 + LCM 连接，于是它从不启用。
 + *
-+ * 用 mediatek_drm.z8_vsync_fallback=0 可关闭，便于对照。
++ * 硬件 EOF/vblank 不送达时（见 Issue #21），HWC 的 drmWaitVBlank 恒失败、不再提交帧，
++ * 屏幕因此常黑。这里加一个开关直接放开那三条 guard，走驱动自己的 vsync 路径，
++ * 而不是在内核里另起一套定时器。
++ *
++ * mediatek_drm.z8_fake_vsync_force=0 可关闭。
 + */
-+static bool z8_vsync_fallback = true;
-+module_param_named(z8_vsync_fallback, z8_vsync_fallback, bool, 0644);
-+
-+#define Z8_VSYNC_PERIOD_MS 8
-+static struct delayed_work z8_vsync_work;
-+static struct drm_crtc *z8_vsync_crtc;
-+
-+static void z8_vsync_tick(struct work_struct *work)
-+{
-+	struct drm_crtc *crtc = z8_vsync_crtc;
-+
-+	if (!crtc)
-+		return;
-+	/*
-+	 * 关键：drm_crtc_handle_vblank() 在 vblank 未使能时返回 false 并会打 WARN。
-+	 * 120 Hz 无脑调用会把 dmesg 灌满、把系统拖死（#111 实测 adb 能连但 shell/logcat 全无响应），
-+	 * 所以一旦它拒绝，就立刻停掉兜底，只留一行日志。
-+	 */
-+	if (!drm_crtc_handle_vblank(crtc)) {
-+		pr_info("Z8VSYNC: handle_vblank refused, fallback stops\n");
-+		z8_vsync_crtc = NULL;
-+		return;
-+	}
-+	schedule_delayed_work(&z8_vsync_work, msecs_to_jiffies(Z8_VSYNC_PERIOD_MS));
-+}
-+
-+static void z8_vsync_fallback_start(struct drm_crtc *crtc)
-+{
-+	if (!z8_vsync_fallback)
-+		return;
-+	/* 静态 delayed_work 是零值，必须先 INIT 再 schedule，否则不会真正运行 */
-+	INIT_DELAYED_WORK(&z8_vsync_work, z8_vsync_tick);
-+	z8_vsync_crtc = crtc;
-+	schedule_delayed_work(&z8_vsync_work, msecs_to_jiffies(Z8_VSYNC_PERIOD_MS));
-+	pr_info("Z8VSYNC: software vsync fallback started (%d ms)\n", Z8_VSYNC_PERIOD_MS);
-+}
-+
-+static void z8_vsync_fallback_stop(void)
-+{
-+	if (!z8_vsync_crtc)
-+		return;
-+	z8_vsync_crtc = NULL;
-+	cancel_delayed_work_sync(&z8_vsync_work);
-+	pr_info("Z8VSYNC: software vsync fallback stopped\n");
-+}
++static bool z8_fake_vsync_force = true;
++module_param_named(z8_fake_vsync_force, z8_fake_vsync_force, bool, 0644);
 +
  #include <linux/dma-mapping.h>
  #include <linux/delay.h>
  #include <drm/drm_crtc.h>
-@@ -18357,6 +18417,7 @@ void mtk_drm_crtc_enable(struct drm_crtc *crtc, bool need_report_bw)
+@@ -25895,9 +25914,11 @@ void mtk_drm_fake_vsync_switch(struct drm_crtc *crtc, bool enable)
+ 	struct mtk_drm_crtc *mtk_crtc = to_mtk_crtc(crtc);
+ 	struct mtk_drm_fake_vsync *fake_vsync = mtk_crtc->fake_vsync;
  
- 	/* 12. set vblank*/
- 	drm_crtc_vblank_on(crtc);
-+	z8_vsync_fallback_start(crtc);
- 
- 	/* 13. enable ESD check */
- 	if (mtk_drm_lcm_is_connect(mtk_crtc))
-@@ -19545,6 +19606,7 @@ void mtk_drm_crtc_first_enable(struct drm_crtc *crtc)
- 
- 	/* 7. set vblank*/
- 	drm_crtc_vblank_on(crtc);
-+	z8_vsync_fallback_start(crtc);
- 	pr_warn("Z8DIAG: first_enable crtc%u vblank_on ok\n", crtc_id);
- 
- 	/* 8. enable fake vsync if necessary */
-@@ -19651,6 +19713,7 @@ void mtk_drm_crtc_disable(struct drm_crtc *crtc, bool need_wait)
- 	}
- 	/* 7. disable vblank */
- 	drm_crtc_vblank_off(crtc);
-+	z8_vsync_fallback_stop();
- 
- #ifndef DRM_CMDQ_DISABLE
- 	/* 8. power off cmdq client */
-@@ -19788,6 +19851,7 @@ void mtk_drm_crtc_suspend(struct drm_crtc *crtc)
- 	if (disp_helper_get_stage() == DISP_HELPER_STAGE_BRING_UP) {
- 		DDPMSG("%s force return for bringup\n", __func__);
- 		drm_crtc_vblank_off(crtc);
-+		z8_vsync_fallback_stop();
- 		/* release wakelock */
- 		mtk_drm_crtc_wk_lock(crtc, 0, __func__, __LINE__);
+-	if (mtk_drm_lcm_is_connect(mtk_crtc) ||
+-		!mtk_crtc_is_frame_trigger_mode(crtc) ||
+-		mtk_crtc_is_mem_mode(crtc))
++	/* z8: 默认放开——video 模式 + LCM 连接时不再一票否决驱动自带的 fake vsync */
++	if (!z8_fake_vsync_force &&
++	    (mtk_drm_lcm_is_connect(mtk_crtc) ||
++	     !mtk_crtc_is_frame_trigger_mode(crtc) ||
++	     mtk_crtc_is_mem_mode(crtc)))
  		return;
+ 
+ 	if (unlikely(!fake_vsync)) {
