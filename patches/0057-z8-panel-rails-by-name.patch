@@ -1,0 +1,141 @@
+From: z8-bringup <ci@local>
+Subject: [PATCH] drm/panel: nt36672e: resolve the real MT6368 rails by name (DT gives strings, not phandles)
+
+Device state (Issue #21, round 55): the four panel control GPIOs are now driven
+correctly (checked in /sys/kernel/debug/gpio: gpio-10 lcm_enn, gpio-11 lcm_enp,
+gpio-41 reset, gpio-212 lcm_backlight_en are all "out hi"), yet the panel emits
+no light at all.
+
+The remaining cause is the panel power rails:
+
+    regulator                       use open bypass  opmode voltage
+    mt6368_vrf13_aif                 0    0      0  normal  1300mV
+    mt6368_vrf18_aif                 0    0      0  normal  1800mV
+    regulator-dummy                  4    3      0  unknown    0mV
+
+The panel node describes its rails as vivo-proprietary *strings*:
+
+    vddi-supply = "mt6368_vrf18_aif"
+    vddr-supply = "mt6368_vrf13_aif"
+
+but devm_regulator_bulk_get() only understands phandles, so it hands back
+regulator-dummy for every entry: the driver's enables land on the dummy
+(use=4) and the two real rails keep use_count = 0.  The panel has therefore
+never been electrically powered in this kernel.
+
+Rather than poking PMIC registers, this uses the framework: the tail of
+regulator_dev_lookup() is
+
+    r = regulator_lookup_by_name(supply);
+    if (r)
+        return r;
+
+so passing the DT string itself as the supply id makes the lookup match the
+already-registered regulator by name.  devm_regulator_get_optional() is used so
+a missing rail degrades to NULL instead of failing probe.
+
+Changes, all in drivers/gpu/drm/panel/panel-novatek-nt36672e.c:
+  1. two new handles vddi_rail / vddr_rail;
+  2. probe reads vddi-supply / vddr-supply as strings and resolves them by name,
+     logging which ones were found;
+  3. nt36672e_power_on() enables vddi, waits 3 ms, enables vddr, waits 3 ms,
+     which is the order and timing of the DT vivo_panel_power_on opcode;
+  4. nt36672e_power_off() disables vddr then vddi, mirrored.
+
+One variable only: panel rail resolution.  GPIO sequencing (0056), regulators
+bulk handling, DSI timings, RDMA and patch 0055 are untouched.
+
+---
+diff --git a/drivers/gpu/drm/panel/panel-novatek-nt36672e.c b/drivers/gpu/drm/panel/panel-novatek-nt36672e.c
+--- a/drivers/gpu/drm/panel/panel-novatek-nt36672e.c
++++ b/drivers/gpu/drm/panel/panel-novatek-nt36672e.c
+@@ -49,6 +49,15 @@
+ 	struct gpio_desc *enp_gpio;
+ 	struct gpio_desc *enn_gpio;
+ 	struct gpio_desc *bl_gpio;
++	/*
++	 * z8: DT 面板节点的 vddi-supply / vddr-supply 值是**字符串**
++	 * ("mt6368_vrf18_aif" / "mt6368_vrf13_aif") 而不是 phandle，
++	 * 所以上面的 regulator_bulk_get 只能拿到 regulator-dummy，
++	 * 实测两条真实 rail 的 use_count 一直是 0（面板从未真正上电）。
++	 * 这两个句柄按名字走框架再取一次。
++	 */
++	struct regulator *vddi_rail;
++	struct regulator *vddr_rail;
+ 	struct regulator_bulk_data supplies[3];
+ 	const struct panel_desc *desc;
+ };
+@@ -797,6 +806,21 @@
+ 		dev_err(&dsi->dev, "regulator bulk enable failed: %d\n", ret);
+ 		return ret;
+ 	}
++
++	/*
++	 * z8: bulk_enable 打的是 dummy，这里按名字把真实 rail 打开（框架路径，
++	 * 引用计数正确，不直接点 PMIC 寄存器）。顺序按 vivo_panel_power_on：
++	 * vddi -> 3000us -> vddr -> 3000us。
++	 */
++	if (ctx->vddi_rail) {
++		ret = regulator_enable(ctx->vddi_rail);
++		dev_info(&dsi->dev, "Z8PANEL: vddi rail enable -> %d\n", ret);
++	}
++	usleep_range(3000, 3200);
++	if (ctx->vddr_rail) {
++		ret = regulator_enable(ctx->vddr_rail);
++		dev_info(&dsi->dev, "Z8PANEL: vddr rail enable -> %d\n", ret);
++	}
+ 	usleep_range(3000, 3200);
+ 
+ 	gpiod_set_value(ctx->enp_gpio, 1);
+@@ -824,6 +848,12 @@
+ 	gpiod_set_value(ctx->reset_gpio, 0);
+ 	gpiod_set_value(ctx->enp_gpio, 0);
+ 	gpiod_set_value(ctx->enn_gpio, 0);
++
++	/* z8: 与 power_on 对称，先断 vddr 再断 vddi */
++	if (ctx->vddr_rail)
++		regulator_disable(ctx->vddr_rail);
++	if (ctx->vddi_rail)
++		regulator_disable(ctx->vddi_rail);
+ 
+ 	ret = regulator_bulk_disable(ARRAY_SIZE(ctx->supplies), ctx->supplies);
+ 	if (ret)
+@@ -1096,6 +1126,38 @@
+ 		dev_warn(dev, "no standard regulators (%d), continuing", ret);
+ 
+ 	/*
++	 * z8: DT 的 vddi-supply / vddr-supply 是字符串而不是 phandle，上面那次
++	 * bulk_get 只会拿到 regulator-dummy（实测 regulator-dummy use=4，
++	 * 而 mt6368_vrf18_aif / mt6368_vrf13_aif 的 use_count 恒为 0，
++	 * 面板因此从未真正上电）。
++	 * regulator_dev_lookup() 的最后一步是 regulator_lookup_by_name(supply)，
++	 * 所以把 DT 里的字符串当 supply 名再取一次即可命中真实 rail。
++	 */
++	{
++		const char *rail_name = NULL;
++
++		if (!of_property_read_string(dev->of_node, "vddi-supply", &rail_name) && rail_name) {
++			ctx->vddi_rail = devm_regulator_get_optional(dev, rail_name);
++			if (IS_ERR(ctx->vddi_rail)) {
++				dev_warn(dev, "z8: vddi rail %s -> %ld\n", rail_name, PTR_ERR(ctx->vddi_rail));
++				ctx->vddi_rail = NULL;
++			} else {
++				dev_info(dev, "z8: vddi rail %s resolved\n", rail_name);
++			}
++		}
++		rail_name = NULL;
++		if (!of_property_read_string(dev->of_node, "vddr-supply", &rail_name) && rail_name) {
++			ctx->vddr_rail = devm_regulator_get_optional(dev, rail_name);
++			if (IS_ERR(ctx->vddr_rail)) {
++				dev_warn(dev, "z8: vddr rail %s -> %ld\n", rail_name, PTR_ERR(ctx->vddr_rail));
++				ctx->vddr_rail = NULL;
++			} else {
++				dev_info(dev, "z8: vddr rail %s resolved\n", rail_name);
++			}
++		}
++	}
++
++	/*
+ 	 * z8: 原来这四个脚都用 GPIOD_ASIS 取，而驱动从头到尾没有调用过
+ 	 * gpiod_direction_output()。GPIOD_ASIS 的语义是"方向、电平都不碰"，
+ 	 * 于是后面的 gpiod_set_value() 只写输出寄存器、不改 OE 位：
