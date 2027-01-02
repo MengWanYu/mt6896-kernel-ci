@@ -1,0 +1,18 @@
+diff --git a/drivers/input/touchscreen/NVT36672C/nt36xxx.h b/drivers/input/touchscreen/NVT36672C/nt36xxx.h
+--- a/drivers/input/touchscreen/NVT36672C/nt36xxx.h
++++ b/drivers/input/touchscreen/NVT36672C/nt36xxx.h
+@@ -84,7 +84,13 @@
+ #define TOUCH_FORCE_NUM				1000
+ 
+ /* Enable only when module have tp reset pin and connected to host */
+-#define NVT_TOUCH_SUPPORT_HW_RST 0
++/* Z8(PD2314) 移植：厂商 DTB 给了 novatek,reset-gpio = <&pio 3 0>，而 vendor 的 vivo,ts-spi
++ * 驱动总是先拉低再放开复位。原本这里是 0，驱动从不碰 GPIO3；实测 pinmux 里 GPIO3 是
++ * MUX/GPIO 双重 UNCLAIMED，电平停在 bootloader 留下的状态，芯片因此完全不驱动 MISO
++ * （读回的 buf[0] 恰好等于我们发出去的地址字节、其余全 0）。这里改成 1：probe 时先
++ * request 成 OUT_LOW（assert 复位），再在 nvt_ts_probe 里 gpio_set_value(...,1) 放开。
++ */
++#define NVT_TOUCH_SUPPORT_HW_RST 1
+ 
+ /* ---Customerized func.--- */
+ #define NVT_TOUCH_PROC							1
