@@ -1,0 +1,69 @@
+From: z8-bringup <ci@local>
+Subject: [PATCH] drm/panel: nt36672e: retry rail resolution before powering at probe
+
+Fix for 0063 (Issue #21, round 72).  0063 powered the panel at probe, but on
+device it left both rails off:
+
+    mt6368_vrf13_aif   0  0  0  normal  1300mV
+    mt6368_vrf18_aif   0  0  0  normal  1800mV
+
+Reason: the probe-time call runs nt36672e_power_on(), which resolves the rails
+lazily (0059).  Probe happens at 0.581 s, before MT6368 registers its regulators,
+so both lookups return -ENODEV; worse, rails_tried is set to true so neither the
+later prepare-time power_on() nor any subsequent attempt retries, and the panel
+stays unpowered for the whole boot.
+
+Fix: before powering at probe, retry the two lookups for up to ~1.5 s (30 x
+50 ms).  Only when both rails are resolved do we power and raise the backlight;
+otherwise rails_tried is restored so the normal prepare-time power_on() can try
+again.
+
+One variable: rail resolution retries at probe.
+
+---
+diff --git a/drivers/gpu/drm/panel/panel-novatek-nt36672e.c b/drivers/gpu/drm/panel/panel-novatek-nt36672e.c
+--- a/drivers/gpu/drm/panel/panel-novatek-nt36672e.c
++++ b/drivers/gpu/drm/panel/panel-novatek-nt36672e.c
+@@ -1250,11 +1250,37 @@
+ 	 * 因此 probe 结束时先把电源、ENP/ENN、复位与背光使能打开；
+ 	 * 之后 prepare 仍会照常再走一遍（rail 引用计数 +1 再 -1，GPIO 重复拉高无副作用）。
+ 	 */
+-	ret = nt36672e_power_on(ctx);
+-	if (ret)
+-		dev_warn(dev, "z8: power_on at probe failed: %d", ret);
+-	gpiod_set_value(ctx->bl_gpio, 1);
+-	dev_info(dev, "z8: panel powered at probe");
++	/*
++	 * z8: probe 在 0.58s，那时 MT6368 的 regulator 往往还没注册完，直接调
++	 * power_on() 会把惰性解析（0059）在前一次尝试里就用掉：rails_tried 被置 true、
++	 * 两条 rail 解析成 NULL，之后就再也不重试 —— 实测 rail use_count 一直是 0。
++	 * 所以这里先重试解析（最多约 1.5 秒），只有两条都拿到才真正上电；
++	 * 否则把 rails_tried 还原，让后续 prepare 里的 power_on() 还能再试。
++	 */
++	for (i = 0; i < 30; i++) {
++		if (!ctx->vddi_rail)
++			ctx->vddi_rail = z8_try_rail(dev,
++				z8_rail_name(dev, "vddi-supply", "VRF18_AIF"), "VRF18_AIF");
++		if (!ctx->vddr_rail)
++			ctx->vddr_rail = z8_try_rail(dev,
++				z8_rail_name(dev, "vddr-supply", "VRF13_AIF"), "VRF13_AIF");
++		if (ctx->vddi_rail && ctx->vddr_rail)
++			break;
++		msleep(50);
++	}
++
++	if (ctx->vddi_rail && ctx->vddr_rail) {
++		ret = nt36672e_power_on(ctx);
++		if (ret)
++			dev_warn(dev, "z8: power_on at probe failed: %d", ret);
++		gpiod_set_value(ctx->bl_gpio, 1);
++		dev_info(dev, "z8: panel powered at probe (tries=%d)", i + 1);
++	} else {
++		/* 留给 prepare 里的 power_on() 再试 */
++		ctx->rails_tried = false;
++		dev_warn(dev, "z8: rails not ready at probe (vddi=%d vddr=%d), retry in prepare",
++			 ctx->vddi_rail ? 1 : 0, ctx->vddr_rail ? 1 : 0);
++	}
+ 
+ 	drm_panel_add(&ctx->panel);
+ 
