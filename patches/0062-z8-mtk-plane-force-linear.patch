@@ -1,0 +1,56 @@
+From: z8-bringup <ci@local>
+Subject: [PATCH] drm/mediatek: mtk_drm_plane: accept LINEAR only, force HWC off device composition
+
+Follow-up to 0061 (Issue #21, round 69).
+
+0061 rejected ARM AFBC but kept MTK premultiplied, and on device it proved safe:
+dmesg had no atomic/EINVAL failures and planes stayed at
+format=XB24/AB24, modifier=0xa00000000000001.  But it changed nothing about how
+SurfaceFlinger allocates: the dump still reports 29 buffers with
+compressed: true and only one linear one, because gralloc's choice is driven by
+HWC, not by the plane's format_mod_supported() (the plane passes
+format_modifiers = NULL to drm_universal_plane_init(), so the kernel only ever
+advertises LINEAR).
+
+Consequence on screen: with the pipeline running (dsi 132 Hz, rdma +397/s,
+SF in state=VSync with last vsync 23.54 ms) the panel still shows a uniform
+colour, and in an earlier session the same setup showed heavy garbling -- in
+both cases the buffer that reaches OVL is not what SF drew.
+
+So stop trying to influence gralloc and instead refuse the modifier HWC submits.
+Rejecting MTK premultiplied makes the atomic check fail for those layers, which
+is the documented way to make HWC fall back to client (GPU) composition: SF then
+renders into a linear buffer and only LINEAR reaches the plane.
+
+Failure mode to watch for: if HWC cannot fall back, the commit fails outright and
+the result is a black/frozen screen.  In that case this patch must be reverted
+and the fix has to come from the HWC side instead.
+
+One variable: accepted modifiers become exactly {LINEAR}.
+
+---
+diff --git a/drivers/gpu/drm/mediatek/mediatek_v2/mtk_drm_plane.c b/drivers/gpu/drm/mediatek/mediatek_v2/mtk_drm_plane.c
+--- a/drivers/gpu/drm/mediatek/mediatek_v2/mtk_drm_plane.c
++++ b/drivers/gpu/drm/mediatek/mediatek_v2/mtk_drm_plane.c
+@@ -382,12 +382,15 @@
+ 					   uint32_t format,
+ 					   uint64_t modifier)
+ {
+-	if (modifier == DRM_FORMAT_MOD_LINEAR)
+-		return true;
+-	if (modifier == MTK_FMT_PREMULTIPLIED)
+-		return true;
+-
+-	return false;
++	/*
++	 * z8: 只认 LINEAR。premultiplied 也拒掉，是为了逼 HWC 放弃 device composition：
++	 * 实测 gralloc 会分配 AFBC 压缩缓冲（dumpsys 里 compressed: true，
++	 * modifier 0x0800000000000072），而 OVL 按线性读，结果是花屏/纯色；
++	 * 而拒绝修改符会让 HWC 把这些层标记为 client composition，由 GPU 合成到
++	 * 线性缓冲，再从 LINEAR 走 OVL。
++	 * 若这导致提交整体失败（黑屏/停摆），说明 HWC 不能回退，应回退本补丁。
++	 */
++	return modifier == DRM_FORMAT_MOD_LINEAR;
+ }
+ 
+ static const struct drm_plane_funcs mtk_plane_funcs = {
