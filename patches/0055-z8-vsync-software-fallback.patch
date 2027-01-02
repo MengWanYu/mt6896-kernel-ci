@@ -29,14 +29,14 @@ Gated by a module parameter for A/B:
 Log markers: "Z8VSYNC: software vsync fallback started/stopped".
 
 ---
- drivers/gpu/drm/mediatek/mediatek_v2/mtk_drm_crtc.c | 55 +
+ drivers/gpu/drm/mediatek/mediatek_v2/mtk_drm_crtc.c | 64 +
  1 file changed, 50 insertions(+)
 
 diff --git a/drivers/gpu/drm/mediatek/mediatek_v2/mtk_drm_crtc.c b/drivers/gpu/drm/mediatek/mediatek_v2/mtk_drm_crtc.c
-index e0a2f16..048199a 100644
+index e0a2f16..9e19ae6 100644
 --- a/drivers/gpu/drm/mediatek/mediatek_v2/mtk_drm_crtc.c
 +++ b/drivers/gpu/drm/mediatek/mediatek_v2/mtk_drm_crtc.c
-@@ -22,6 +22,57 @@
+@@ -22,6 +22,66 @@
  #include <linux/sched.h>
  #include <uapi/linux/sched/types.h>
  #include <drm/drm_vblank.h>
@@ -67,7 +67,16 @@ index e0a2f16..048199a 100644
 +
 +	if (!crtc)
 +		return;
-+	drm_crtc_handle_vblank(crtc);
++	/*
++	 * 关键：drm_crtc_handle_vblank() 在 vblank 未使能时返回 false 并会打 WARN。
++	 * 120 Hz 无脑调用会把 dmesg 灌满、把系统拖死（#111 实测 adb 能连但 shell/logcat 全无响应），
++	 * 所以一旦它拒绝，就立刻停掉兜底，只留一行日志。
++	 */
++	if (!drm_crtc_handle_vblank(crtc)) {
++		pr_info("Z8VSYNC: handle_vblank refused, fallback stops\n");
++		z8_vsync_crtc = NULL;
++		return;
++	}
 +	schedule_delayed_work(&z8_vsync_work, msecs_to_jiffies(Z8_VSYNC_PERIOD_MS));
 +}
 +
@@ -94,7 +103,7 @@ index e0a2f16..048199a 100644
  #include <linux/dma-mapping.h>
  #include <linux/delay.h>
  #include <drm/drm_crtc.h>
-@@ -18357,6 +18408,7 @@ void mtk_drm_crtc_enable(struct drm_crtc *crtc, bool need_report_bw)
+@@ -18357,6 +18417,7 @@ void mtk_drm_crtc_enable(struct drm_crtc *crtc, bool need_report_bw)
  
  	/* 12. set vblank*/
  	drm_crtc_vblank_on(crtc);
@@ -102,7 +111,7 @@ index e0a2f16..048199a 100644
  
  	/* 13. enable ESD check */
  	if (mtk_drm_lcm_is_connect(mtk_crtc))
-@@ -19545,6 +19597,7 @@ void mtk_drm_crtc_first_enable(struct drm_crtc *crtc)
+@@ -19545,6 +19606,7 @@ void mtk_drm_crtc_first_enable(struct drm_crtc *crtc)
  
  	/* 7. set vblank*/
  	drm_crtc_vblank_on(crtc);
@@ -110,7 +119,7 @@ index e0a2f16..048199a 100644
  	pr_warn("Z8DIAG: first_enable crtc%u vblank_on ok\n", crtc_id);
  
  	/* 8. enable fake vsync if necessary */
-@@ -19651,6 +19704,7 @@ void mtk_drm_crtc_disable(struct drm_crtc *crtc, bool need_wait)
+@@ -19651,6 +19713,7 @@ void mtk_drm_crtc_disable(struct drm_crtc *crtc, bool need_wait)
  	}
  	/* 7. disable vblank */
  	drm_crtc_vblank_off(crtc);
@@ -118,7 +127,7 @@ index e0a2f16..048199a 100644
  
  #ifndef DRM_CMDQ_DISABLE
  	/* 8. power off cmdq client */
-@@ -19788,6 +19842,7 @@ void mtk_drm_crtc_suspend(struct drm_crtc *crtc)
+@@ -19788,6 +19851,7 @@ void mtk_drm_crtc_suspend(struct drm_crtc *crtc)
  	if (disp_helper_get_stage() == DISP_HELPER_STAGE_BRING_UP) {
  		DDPMSG("%s force return for bringup\n", __func__);
  		drm_crtc_vblank_off(crtc);
