@@ -1,0 +1,45 @@
+diff --git a/drivers/input/touchscreen/NVT36672C/nt36xxx.c b/drivers/input/touchscreen/NVT36672C/nt36xxx.c
+--- a/drivers/input/touchscreen/NVT36672C/nt36xxx.c
++++ b/drivers/input/touchscreen/NVT36672C/nt36xxx.c
+@@ -1874,10 +1874,15 @@
+ 		= pinctrl_lookup_state(nvt_data->ts_pinctrl, "pmx_ts_spimode");
+ 
+ 	if (IS_ERR_OR_NULL(nvt_data->pinctrl_state_spimode)) {
+-		retval = PTR_ERR(nvt_data->pinctrl_state_spimode);
+-		NVT_ERR("Can not lookup %s pinstate %d\n",
+-			"pmx_ts_spimode", retval);
+-		goto err_pinctrl_lookup;
++		/* Z8 移植：厂商 DTB 只给了 pmx_ts_active / pmx_ts_suspend /
++		 * pmx_ts_pre_active，没有 pmx_ts_spimode。该状态只是把 SPI 焊盘切到
++		 * 低功耗模式的可选状态；原来缺它就 goto 失败，导致 active 状态也永远
++		 * 不会被应用（实测 "pinctrl taken from child node" 之后紧跟
++		 * "Can not lookup pmx_ts_spimode pinstate -19" 然后整段放弃）。
++		 * 这里改成记日志并继续。
++		 */
++		NVT_ERR("no pmx_ts_spimode pinstate (%d), optional, continue\n", retval);
++		nvt_data->pinctrl_state_spimode = NULL;
+ 	}
+ 
+ 	return 0;
+@@ -2743,12 +2748,16 @@
+ 			NVT_ERR("Failed to select %s pinstate %d\n",
+ 				PINCTRL_STATE_ACTIVE, ret);
+ 		}
+-		ret = pinctrl_select_state(ts->ts_pinctrl,ts->pinctrl_state_spimode);
+-		if (ret < 0) {
+-			NVT_ERR("Failed to select %s pinstate %d\n",
+-				"pmx_ts_spimode", ret);
++		if (ts->pinctrl_state_spimode) {
++			ret = pinctrl_select_state(ts->ts_pinctrl, ts->pinctrl_state_spimode);
++			if (ret < 0) {
++				NVT_ERR("Failed to select %s pinstate %d\n",
++					"pmx_ts_spimode", ret);
++			} else {
++				NVT_LOG("select spimode ok\n");
++			}
+ 		} else {
+-			NVT_ERR("success to select spimode");
++			NVT_LOG("no spimode state, skip\n");
+ 		}
+ 	} else {
+ 		NVT_ERR("Failed to init pinctrl\n");
