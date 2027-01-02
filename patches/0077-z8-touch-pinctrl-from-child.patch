@@ -1,0 +1,30 @@
+diff --git a/drivers/input/touchscreen/NVT36672C/nt36xxx.c b/drivers/input/touchscreen/NVT36672C/nt36xxx.c
+--- a/drivers/input/touchscreen/NVT36672C/nt36xxx.c
++++ b/drivers/input/touchscreen/NVT36672C/nt36xxx.c
+@@ -1824,6 +1824,26 @@
+ 	int retval = 0;
+ 	/* Get pinctrl if target uses pinctrl */
+ 	nvt_data->ts_pinctrl = devm_pinctrl_get(&nvt_data->client->dev);
++	/* Z8 移植：厂商 DTB 把 pinctrl-0/1/2 放在 SPI 从设备的子节点 nt36672 上，而 SPI
++	 * 设备的 of_node 是父节点 vts_device@0，devm_pinctrl_get 因此返回 -ENODEV（实测
++	 * "Target does not use pinctrl -19"），这些 pinconfig 从未被应用，SPI 焊盘可能仍
++	 * 停在非 SPI 功能上。这里临时借用子节点 of_node 再取一次，取完立刻还原
++	 * （devm_pinctrl_get 只读 of_node）。
++	 */
++	if (IS_ERR_OR_NULL(nvt_data->ts_pinctrl)) {
++		struct device *dev = &nvt_data->client->dev;
++		struct device_node *saved = dev->of_node;
++		struct device_node *cnp = of_get_child_by_name(saved, "nt36672");
++
++		if (cnp) {
++			dev->of_node = cnp;
++			nvt_data->ts_pinctrl = devm_pinctrl_get(dev);
++			dev->of_node = saved;
++			if (!IS_ERR_OR_NULL(nvt_data->ts_pinctrl))
++				NVT_LOG("pinctrl taken from child node nt36672\n");
++			of_node_put(cnp);
++		}
++	}
+ 	NVT_LOG("%s Enter\n", __func__);
+ 	if (IS_ERR_OR_NULL(nvt_data->ts_pinctrl)) {
+ 		retval = PTR_ERR(nvt_data->ts_pinctrl);
