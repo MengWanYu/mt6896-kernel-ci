@@ -19,6 +19,12 @@ say() { printf '%s\n' "$*"; }
 hdr() { printf '\n===== %s =====\n' "$*"; }
 
 say "## Z8 取证 [$TAG]  $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+
+# 第 0 步：先 disarm 我们自己的 bringup 看门狗（patches/0012，默认 90s 未 disarm 就 TOPRGU
+# 热复位）。不先做这一步，取证跑到一半设备会自己重启，读到的现象会被误判成崩溃。
+$ADB shell 'echo 0 > /sys/module/mtk_wdt/parameters/bringup_reboot_sec 2>/dev/null; cat /sys/module/mtk_wdt/parameters/bringup_reboot_sec 2>/dev/null' 2>/dev/null | tr -d '\r' | sed 's/^/   bringup_reboot_sec = /'
+$ADB shell 'svc power stayon true' 2>/dev/null
+
 say "设备：$($ADB shell getprop ro.product.device 2>/dev/null | tr -d '\r')"
 say "内核：$($ADB shell uname -v 2>/dev/null | tr -d '\r')"
 say "boot_completed：$($ADB shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')"
@@ -39,8 +45,17 @@ $ADB shell 'ls /sys/bus/spi/devices/ 2>&1' | tr -d '\r' | sed 's/^/   /'
 say "-- dmesg 里 spi 相关（前 15 行）"
 $ADB shell 'dmesg | grep -iE "spi-mt65xx|11012000|spi_mt65xx|vts_device|novatek|NVT" | head -15' 2>&1 | tr -d '\r' | sed 's/^/   /'
 
-hdr "3) 触摸设备（本轮预期：仍无，驱动未启用）"
+hdr "3) 触摸（判据：probe 是否越过 parse_dt、握手读回值、是否注册输入设备）"
+say "-- /proc/bus/input/devices（找 NVTCapacitiveTouchScreen）"
 $ADB shell 'cat /proc/bus/input/devices | grep -E "^N:|^H:|^B: EV" | head -20' 2>&1 | tr -d '\r' | sed 's/^/   /'
+say "-- SPI 驱动是否注册（/sys/bus/spi/drivers/）"
+$ADB shell 'ls /sys/bus/spi/drivers/ 2>/dev/null | grep -iE "nvt|novatek|ts-spi|vivo" ' 2>&1 | tr -d '\r' | sed 's/^/   /'
+say "-- spi2.0 绑定到哪个驱动"
+$ADB shell 'readlink /sys/bus/spi/devices/spi2.0/driver 2>/dev/null' 2>&1 | tr -d '\r' | sed 's/^/   /'
+say "-- dmesg 里 NVT-ts-spi 的日志（末 30 行，含握手/chip id）"
+$ADB shell 'dmesg | grep -i "NVT-ts-spi" | tail -30' 2>&1 | tr -d '\r' | sed 's/^/   /'
+say "-- 有没有 Oops / parse dt error"
+$ADB shell 'dmesg | grep -icE "parse dt error|nvt_ts_probe.*Oops|Internal error"' 2>&1 | tr -d '\r' | sed 's/^/   命中行数: /'
 
 hdr "4) 显示健康（基线：underflow=0）"
 say "-- RDMA0 underflow 计数（取 dmesg 最后一次）"
