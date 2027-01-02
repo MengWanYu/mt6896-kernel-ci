@@ -1,45 +1,36 @@
 From: z8-bringup <ci@local>
-Subject: [PATCH] drm/mediatek: arm the driver's fake-vsync path and fix its init ordering
+Subject: [PATCH] drm/mediatek: open the driver's fake-vsync path, fix its init order, and log the switch
 
-This device (video mode, LCM connected) gets no hardware EOF/vblank when the
-display goes idle, so HWC blocks in drmWaitVBlank ("failed to waitNextVsync: -1"),
-never submits again, and the panel stays black (Issue #21).
+Device state (Issue #21): video-mode LCM panel; when hardware EOF/vblank stops,
+HWC blocks in drmWaitVBlank and the panel stays black.
 
-The driver already contains a suitable fallback, mtk_drm_fake_vsync_kthread(),
-which calls mtk_crtc_vblank_irq() at ~60 Hz; mtk_crtc_vblank_irq() has no guards
-and calls drm_crtc_handle_vblank() directly.  Two problems keep it from working:
+Three things are done here:
 
-1) mtk_drm_fake_vsync_switch() starts with
-       if (mtk_drm_lcm_is_connect(mtk_crtc) ||
-           !mtk_crtc_is_frame_trigger_mode(crtc) ||
-           mtk_crtc_is_mem_mode(crtc))
+1) mtk_drm_fake_vsync_switch() rejected exactly our configuration:
+       if (mtk_drm_lcm_is_connect() || !mtk_crtc_is_frame_trigger_mode() || mtk_crtc_is_mem_mode())
                return;
-   which rejects exactly our configuration.  Gate it behind a module parameter
-   that defaults to on:  mediatek_drm.z8_fake_vsync_force=0 disables.
+   Gate it behind mediatek_drm.z8_fake_vsync_force (default on).
 
-2) mtk_drm_fake_vsync_init() creates the kthread *before* initialising the
-   waitqueue it sleeps on:
+2) mtk_drm_fake_vsync_init() created the kthread before initialising the wait
+   queue it sleeps on; with the guard lifted the thread could wait on an
+   uninitialised queue.  Initialise wq/active first, create the thread last.
 
-       fake_vsync->fvsync_task = kthread_create(...);
-       init_waitqueue_head(&fake_vsync->fvsync_wq);
-       atomic_set(&fake_vsync->fvsync_active, 0);
+3) Measured on device (v5 build, uname -v "Sat Jan 2 06:28:58 UTC 2027"): the
+   kthread still sits at mtk_drm_fake_vsync_kthread+0x68 (/proc/151/stack, state
+   D) and a kprobe on mtk_crtc_vblank_irq counts 0 hits in 3 s, i.e. the switch
+   never armed it.  Add one pr_info at the entry of mtk_drm_fake_vsync_switch()
+   printing enable/force and the three guard predicates plus whether
+   mtk_crtc->fake_vsync is non-NULL, so the next boot says directly whether the
+   function is reached and which branch it takes:
 
-   With the guard lifted, the thread can run and call wait_event on an
-   uninitialised queue, then never be woken again - measured on device: the
-   module parameter is present (z8_fake_vsync_force=Y) yet a kprobe on
-   mtk_crtc_vblank_irq counts 0 hits in 3 s.  Initialise wq/active before
-   creating the thread.
-
-A home-grown 120 Hz delayed_work feeding drm_crtc_handle_vblank() was tried
-first and is not viable: when the vblank machinery is not armed that call
-returns false with a WARN, and the printk storm hangs userspace.
+       Z8VSYNC: switch enter enable=%d force=%d lcm=%d ft=%d mem=%d vsync_ptr=%d
 
 ---
- drivers/gpu/drm/mediatek/mediatek_v2/mtk_drm_crtc.c | 27 ++++++++++++++++++++
- 1 file changed, 27 insertions(+)
+ drivers/gpu/drm/mediatek/mediatek_v2/mtk_drm_crtc.c | 32 ++++++++++++++++++++
+ 1 file changed, 32 insertions(+)
 
 diff --git a/drivers/gpu/drm/mediatek/mediatek_v2/mtk_drm_crtc.c b/drivers/gpu/drm/mediatek/mediatek_v2/mtk_drm_crtc.c
-index e0a2f16..a846f5c 100644
+index e0a2f16..293eab2 100644
 --- a/drivers/gpu/drm/mediatek/mediatek_v2/mtk_drm_crtc.c
 +++ b/drivers/gpu/drm/mediatek/mediatek_v2/mtk_drm_crtc.c
 @@ -22,6 +22,25 @@
@@ -68,9 +59,15 @@ index e0a2f16..a846f5c 100644
  #include <linux/dma-mapping.h>
  #include <linux/delay.h>
  #include <drm/drm_crtc.h>
-@@ -25895,9 +25914,11 @@ void mtk_drm_fake_vsync_switch(struct drm_crtc *crtc, bool enable)
+@@ -25894,10 +25913,17 @@ void mtk_drm_fake_vsync_switch(struct drm_crtc *crtc, bool enable)
+ {
  	struct mtk_drm_crtc *mtk_crtc = to_mtk_crtc(crtc);
  	struct mtk_drm_fake_vsync *fake_vsync = mtk_crtc->fake_vsync;
++	pr_info("Z8VSYNC: switch enter enable=%d force=%d lcm=%d ft=%d mem=%d vsync_ptr=%d
++",
++		enable, z8_fake_vsync_force, mtk_drm_lcm_is_connect(mtk_crtc),
++		mtk_crtc_is_frame_trigger_mode(crtc), mtk_crtc_is_mem_mode(crtc),
++		fake_vsync ? 1 : 0);
  
 -	if (mtk_drm_lcm_is_connect(mtk_crtc) ||
 -		!mtk_crtc_is_frame_trigger_mode(crtc) ||
@@ -83,7 +80,7 @@ index e0a2f16..a846f5c 100644
  		return;
  
  	if (unlikely(!fake_vsync)) {
-@@ -25945,11 +25966,12 @@ void mtk_drm_fake_vsync_init(struct drm_crtc *crtc)
+@@ -25945,11 +25971,12 @@ void mtk_drm_fake_vsync_init(struct drm_crtc *crtc)
  		return;
  
  	snprintf(name, LEN, "mtk_drm_fake_vsync:%d", drm_crtc_index(crtc));
