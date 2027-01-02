@@ -1,0 +1,32 @@
+diff --git a/drivers/input/touchscreen/NVT36672C/nt36xxx.c b/drivers/input/touchscreen/NVT36672C/nt36xxx.c
+--- a/drivers/input/touchscreen/NVT36672C/nt36xxx.c
++++ b/drivers/input/touchscreen/NVT36672C/nt36xxx.c
+@@ -92,6 +92,28 @@
+ extern int get_lockdown_info_for_nvt(unsigned char *plockdowninfo);
+ static int32_t nvt_check_palm(uint8_t input_id, uint8_t *data);
+ static int nvt_write_ic_command(int mode, bool enable);
++
++/* Z8(PD2314) 移植：本树里小米触摸框架（CONFIG_TOUCHSCREEN_XIAOMI_TOUCHFEATURE）与
++ * mi_disp 客户端都没编进来（vendor 配置是 =m，而 z8-fast 不产模块），于是链接期有 7 个
++ * undefined：mi_disp_register_client / mi_disp_unregister_client /
++ * xiaomitouch_register_modedata / update_palm_sensor_value /
++ * last_touch_events_collect / tp_enable_doubleclick / get_lockdown_info_for_nvt。
++ * 它们只服务于双击唤醒、palm 上报、触摸模式数据、panel 通知这些可选特性，与"触摸能否
++ * 出点"无关。这里按能力检测把它们降级成空操作：真把框架编进内核后宏自动消失，原逻辑回归。
++ */
++#if !IS_ENABLED(CONFIG_TOUCHSCREEN_XIAOMI_TOUCHFEATURE)
++#define update_palm_sensor_value(v)        do { } while (0)
++#define last_touch_events_collect(...)     do { } while (0)
++#define tp_enable_doubleclick(v)           do { } while (0)
++#define xiaomitouch_register_modedata(...) do { } while (0)
++#define get_lockdown_info_for_nvt(p)       (-1)
++#endif
++
++#if !IS_ENABLED(CONFIG_MI_DISP) && !IS_ENABLED(CONFIG_DRM_MI_DISP)
++#define mi_disp_register_client(c)         (0)
++#define mi_disp_unregister_client(c)       (0)
++#endif
++
+ uint32_t ENG_RST_ADDR  = 0x7FFF80;
+ uint32_t SWRST_N8_ADDR = 0; /* read from dtsi */
+ uint32_t SPI_RD_FAST_ADDR = 0; /* read from dtsi */
