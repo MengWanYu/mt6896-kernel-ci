@@ -1,36 +1,69 @@
 From: z8-bringup <ci@local>
-Subject: [PATCH] memory: mtk-smi: restore F_MMU_EN on active init-power-on LARBs upon bind
+Subject: [PATCH] memory: mtk-smi: restore F_MMU_EN on active/resumed SKIP_CFG_PORT LARBs
 
-On MT6895/MT6896, mt6895_data_disp sets SKIP_CFG_PORT assuming hardware reset
-default F_MMU_EN=1 (true for LARB20/21). LK clears F_MMU_EN=0 on LARB0/1 for
-boot logo, and init-power-on prevents them from power-cycling.
-Restore F_MMU_EN on active LARBs when *(larb->mmu)==0 upon mtk_smi_larb_bind().
+On MT6895/MT6896, mt6895_data_disp sets SKIP_CFG_PORT assuming every SMI LARB
+starts from hardware reset default F_MMU_EN=1 (true for LARB20/LARB21).
+LK clears F_MMU_EN=0 on LARB0 (0x14021000) and LARB1 (0x14022000) for the
+boot logo, and init-power-on keeps them from power-cycling.
+
+1. In mtk_smi_larb_bind(), call config_port(dev) if already pm_runtime_active.
+2. In mtk_smi_larb_config_port_gen2_general(), when larb->mmu is bound but
+   *(larb->mmu) == 0 (SKIP_CFG_PORT), restore F_MMU_EN on all valid ports of
+   that LARB so both LARB0 (active on bind) and LARB1 (resumed later) get
+   IOMMU translation enabled cleanly.
 ---
 diff --git a/drivers/memory/mtk-smi.c b/drivers/memory/mtk-smi.c
-index 5591b4d..eabcea6 100644
+index 5591b4d..1b929e8 100644
 --- a/drivers/memory/mtk-smi.c
 +++ b/drivers/memory/mtk-smi.c
-@@ -582,6 +582,23 @@ mtk_smi_larb_bind(struct device *dev, struct device *master, void *data)
+@@ -582,6 +582,9 @@ mtk_smi_larb_bind(struct device *dev, struct device *master, void *data)
  					"[SMI]larb%d bind ptr_mmu:%p val_mmu_32:0x%x bit32:%u\n",
  					i, larb->mmu, *((unsigned int *)(larb->mmu)),
  					larb->bank[i]);
-+			if (pm_runtime_active(dev)) {
-+				if (larb->larb_gen && larb->larb_gen->config_port)
-+					larb->larb_gen->config_port(dev);
-+				if (!*(larb->mmu) && larb->larb_gen &&
-+				    !(BIT(i) & larb->larb_gen->larb_direct_to_common_mask)) {
-+					int j, nr = larb->larb_gen->port_in_larb_gen2[i];
-+
-+					for (j = 0; j < nr; j++) {
-+						u32 r = readl_relaxed(larb->base +
-+								      SMI_LARB_NONSEC_CON(j));
-+						writel(r | F_MMU_EN,
-+						       larb->base + SMI_LARB_NONSEC_CON(j));
-+					}
-+					dev_info(dev, "[SMI]larb%u active on bind: restored F_MMU_EN on %d ports\n",
-+						 i, nr);
-+				}
-+			}
++			if (pm_runtime_active(dev) && larb->larb_gen &&
++			    larb->larb_gen->config_port)
++				larb->larb_gen->config_port(dev);
  			return 0;
  		}
  	}
+@@ -606,16 +609,30 @@ static void mtk_smi_larb_config_port_gen2_general(struct device *dev)
+ 			dev_notice(dev, "[SMI]larb%d config mmu:0x%lx mmu_32:0x%x\n",
+ 				larb->larbid, *((unsigned long *)(larb->mmu)),
+ 				*((unsigned int *)(larb->mmu)));
+-		for_each_set_bit(i, (unsigned long *)larb->mmu, 32) {
+-			reg = readl_relaxed(larb->base + SMI_LARB_NONSEC_CON(i));
+-			reg |= F_MMU_EN;
+-			reg |= BANK_SEL(larb->bank[i]);
+-			writel(reg, larb->base + SMI_LARB_NONSEC_CON(i));
+-			if (log_level & 1 << log_config_bit)
+-				dev_notice(dev,
+-					"[SMI]larb:%d port:%d mmu:%p bit32:%u offset:%#x reg:%#x\n",
+-					larb->larbid, i, larb->mmu, larb->bank[i],
+-					SMI_LARB_NONSEC_CON(i), reg);
++		if (*(larb->mmu)) {
++			for_each_set_bit(i, (unsigned long *)larb->mmu, 32) {
++				reg = readl_relaxed(larb->base + SMI_LARB_NONSEC_CON(i));
++				reg |= F_MMU_EN;
++				reg |= BANK_SEL(larb->bank[i]);
++				writel(reg, larb->base + SMI_LARB_NONSEC_CON(i));
++				if (log_level & 1 << log_config_bit)
++					dev_notice(dev,
++						"[SMI]larb:%d port:%d mmu:%p bit32:%u offset:%#x reg:%#x\n",
++						larb->larbid, i, larb->mmu, larb->bank[i],
++						SMI_LARB_NONSEC_CON(i), reg);
++			}
++		} else {
++			/*
++			 * SKIP_CFG_PORT SoCs (e.g. MT6895/MT6896 DISP) never set
++			 * bits in larb->mmu, assuming HW reset default F_MMU_EN=1.
++			 * LK clears F_MMU_EN=0 on LARB0/LARB1 for boot logo and
++			 * init-power-on keeps them from power-cycling; restore it.
++			 */
++			for (i = 0; i < larb->larb_gen->port_in_larb_gen2[larb->larbid]; i++) {
++				reg = readl_relaxed(larb->base + SMI_LARB_NONSEC_CON(i));
++				writel(reg | F_MMU_EN,
++				       larb->base + SMI_LARB_NONSEC_CON(i));
++			}
+ 		}
+ 	}
+ 	if (!larb->larb_gen->has_bwl)
